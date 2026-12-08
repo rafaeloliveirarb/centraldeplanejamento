@@ -2087,7 +2087,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '08/12 10:30';
+const VERSAO = '08/12 10:40';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -10308,8 +10308,8 @@ function cardEvento(ev, soSetorJC, papel){
   const mot = esc.filter(x=>x.motorista).map(x=>x.motorista);
   const fr = frotaDo(ev);
   const v = veiculos.find(x=>x.id===fr[0]);
-  /* de hoje para frente, caminhão que ninguém escolheu fica "A definir" (a sugestão vira só uma dica) */
-  const aDefinir = !(ev.veiculos && ev.veiculos.length) && (!ev.mont || dia(ev.mont) >= HOJE);
+  /* caminhão que ninguém escolheu fica "A definir" em todos os cards (a sugestão vira só uma dica) */
+  const aDefinir = !(ev.veiculos && ev.veiculos.length);
   const vEsc = aDefinir ? null : v;
   const cor = corEquipe(eq);
   const prodSug = ev.produtor ? null : (a.produtor || null);
@@ -11728,8 +11728,8 @@ function progressoHtml(ev){
 }
 
 /* ===== EDIÇÃO RÁPIDA (card e lista) ===== */
-/* sem equipe escolhida, de hoje para frente, mostra "A definir" (a sugestão vira só uma dica) */
-function equipeADefinir(ev){ return !ev.equipe && (!ev.mont || dia(ev.mont) >= HOJE); }
+/* sem equipe escolhida (em QUALQUER card), mostra "A definir" — aceitou a sugestão, aparece na TV */
+function equipeADefinir(ev){ return !ev.equipe; }
 function selEquipe(ev, cls, estilo){
   const a = plano(ev), eq = ev.equipe;
   const nomes = equipes.filter(e=>e.nome !== EQUIPE_TERC).map(e=>e.nome);
