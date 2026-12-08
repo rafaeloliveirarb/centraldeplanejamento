@@ -2130,7 +2130,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '08/12 12:00';
+const VERSAO = '08/12 12:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -10635,9 +10635,10 @@ function cardEvento(ev, soSetorJC, papel){
         '<button class="'+(ev.fixado?'on':'')+'" title="'+(ev.fixado?'Tirar do topo':'Fixar no topo do quadro')+'" onclick="toggleFixar(\''+ev.id+'\')">📌</button></div>'+
       '<h3>'+tagVisto(ev)+ev.nome+'</h3>'+
       '<div class="meta"><select class="prodsel'+(ev.produtor?'':' sug')+'" title="'+(ev.produtor?'Trocar produtor':'Sugestão da IA — escolha para confirmar')+'" onchange="setProdutor(\''+ev.id+'\',this.value)">'+
-        (ev.produtor?'':'<option value="" selected>'+(prodSug||'A definir')+'</option>')+
+        (ev.produtor ? '' : '<option value="" selected>A definir'+(prodSug ? ' — IA sugere: '+prodSug : '')+'</option>')+
         [...new Set([...produtores.map(p=>p.nome), ...(ev.produtor && ev.produtor!==SEM_PRODUTOR ? [ev.produtor] : [])])]
           .map(p=>'<option '+(p===ev.produtor?'selected':'')+'>'+p+'</option>').join('')+
+        (ev.produtor ? '<option value="">↺ A definir (tirar a escolha)</option>' : '')+
         '<option '+(ev.produtor===SEM_PRODUTOR?'selected':'')+'>'+SEM_PRODUTOR+'</option>'+
         '</select>'+' · '+ev.cidade+((+ev.km||0) ? ' · '+ev.km+' km' : '')+'</div>'+
       '<div class="dates">'+
@@ -10669,7 +10670,7 @@ function cardEvento(ev, soSetorJC, papel){
           ((soSetorJC && vEsc && mot.length) ? ' <span style="color:var(--muted);font-weight:500;font-size:12px">· '+mot[0]+'</span>' : '')+
           (txtFica(ev) ? '<br><span style="color:#1c4fa0;font-weight:600;font-size:12px">'+txtFica(ev)+'</span>' : '')+'</b></div>')+
         (soSetorJC || ev.semCaminhao ? '' : logisticaCard(ev, mot))+
-        '<div class="row"><span>Produtor</span><b>'+(produtorDo(ev)||'A definir')+(ev.produtor?'':' <span style="color:var(--amber);font-weight:500">sugerido</span>')+'</b></div>'+
+        '<div class="row"><span>Produtor</span><b>'+(ev.produtor ? produtorDo(ev) : 'A definir')+(ev.produtor || !produtorDo(ev) ? '' : ' <span style="color:var(--amber);font-weight:500;font-size:11.5px">sug. '+produtorDo(ev)+'</span>')+'</b></div>'+
       '</div>'+
       (soSetorJC ? '' : semaforoCard(ev))+
       (!soSetorJC ? '' : '<div class="mats">'+
@@ -10971,9 +10972,10 @@ function verEventoCompleto(id){
         '<small style="color:var(--muted)">a Central cobra 2 dias antes de cada fase até marcar aqui</small>'+
       '</div><div class="info">'+
       '<div><i>Produtor</i><select class="sel-fase" onchange="setProdutor(\''+ev.id+'\',this.value,true)">'+
-        (ev.produtor?'':'<option value="" selected>'+(a.produtor||'A definir')+' — sugestão da IA</option>')+
+        (ev.produtor ? '' : '<option value="" selected>A definir'+(a.produtor ? ' — IA sugere: '+a.produtor : '')+'</option>')+
         [...new Set([...produtores.map(p=>p.nome), ...(ev.produtor && ev.produtor!==SEM_PRODUTOR ? [ev.produtor] : [])])]
           .map(p=>'<option '+(p===ev.produtor?'selected':'')+'>'+p+'</option>').join('')+
+        (ev.produtor ? '<option value="">↺ A definir (tirar a escolha)</option>' : '')+
         '<option '+(ev.produtor===SEM_PRODUTOR?'selected':'')+'>'+SEM_PRODUTOR+'</option>'+
         '</select>'+
         (ev.produtor && ev.produtor!==SEM_PRODUTOR
@@ -12045,7 +12047,7 @@ function selEquipe(ev, cls, estilo){
       : '<option value="" selected>IA: '+(sug||'a definir')+'</option>'))+
     nomes.map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'" '+(n===eq?'selected':'')+'>🏠 '+n+'</option>').join('')+
     '<option value="'+EQUIPE_TERC+'" '+(eq===EQUIPE_TERC?'selected':'')+'>🤝 '+(ev.tercEmpresa ? String(ev.tercEmpresa).replace(/</g,'&lt;') : 'Terceirizada')+'</option>'+
-    (eq ? '<option value="">↺ voltar à sugestão da IA</option>' : '')+'</select>';
+    (eq ? '<option value="">↺ A definir (tirar a escolha)</option>' : '')+'</select>';
 }
 function quickEquipe(id, v){
   const ev = eventos.find(e=>e.id===id); if(!ev) return;
@@ -12058,7 +12060,8 @@ function selCaminhao(ev, cls, estilo, soManual){
   const fr = (soManual ? (ev.veiculos || []) : (frotaDo(ev) || [])), atual = fr[0] || '';
   return '<select class="'+(cls||'')+'" style="'+(estilo||'')+'" title="Trocar o caminhão da montagem" onclick="event.stopPropagation()" onchange="quickCaminhao(\''+ev.id+'\',this.value)">'+
     (atual ? '' : '<option value="" selected>A definir</option>')+
-    veiculos.filter(v=>!v.manut || v.id===atual).map(v=>'<option value="'+v.id+'" '+(v.id===atual?'selected':'')+'>'+v.tipo+' '+v.placa+(v.agregado?' (agreg.)':'')+'</option>').join('')+'</select>';
+    veiculos.filter(v=>!v.manut || v.id===atual).map(v=>'<option value="'+v.id+'" '+(v.id===atual?'selected':'')+'>'+v.tipo+' '+v.placa+(v.agregado?' (agreg.)':'')+'</option>').join('')+
+    ((ev.veiculos && ev.veiculos.length) ? '<option value="__limpar">↺ A definir (tirar a escolha)</option>' : '')+'</select>';
 }
 /* aceitar o caminhão que a Central sugeriu (vira escolha de verdade) */
 function usarSugestaoCaminhao(id){
@@ -12069,6 +12072,12 @@ function usarSugestaoCaminhao(id){
 }
 function quickCaminhao(id, vid){
   const ev = eventos.find(e=>e.id===id); if(!ev || !vid) return;
+  if(vid === '__limpar'){
+    ev.veiculos = null; ev.escala = null;
+    marcarPlanoSujo(); limparSecCache(); salvar(); renderQuadro(); renderTV(); renderLogistica();
+    toast('🚚 Caminhão de ' + ev.nome + ' voltou para A DEFINIR.');
+    return;
+  }
   const esc = escalaDo(ev, 'mont');
   if(esc.some(x=>x.i===0)) trocarVeiculoVaga(id, 0, vid, 'mont');
   else { const v = veiculos.find(x=>x.id===vid); ev.veiculos = [vid]; ev.escala = [{i:0, v:vid, motorista: v && v.agregado ? v.motoristaFixo : null}]; salvar(); replanejar(true); renderQuadro(); }
@@ -14779,9 +14788,9 @@ function renderEvPorEquipe(){
   const box = document.getElementById('ev-por-equipe'); if(!box) return;
   const lista = evsDaquiPraFrente();
   const nomes = equipes.filter(e=>e.nome !== EQUIPE_TERC).map(e=>e.nome).concat([EQUIPE_TERC]);
-  const opcoes = (atual, sug) => (atual ? '' : '<option value="" selected>IA: '+_escH(sug===EQUIPE_TERC?'terceirizada':(sug||'a definir'))+'</option>') +
+  const opcoes = (atual, sug) => (atual ? '' : '<option value="" selected>A definir'+(sug ? ' — IA sugere: '+_escH(sug===EQUIPE_TERC?'terceirizada':sug) : '')+'</option>') +
     nomes.map(n=>'<option value="'+_escH(n)+'" '+(n===atual?'selected':'')+'>'+(n===EQUIPE_TERC?'🤝 Terceirizada':'🏠 '+_escH(n))+'</option>').join('') +
-    (atual ? '<option value="">↺ voltar à sugestão da IA</option>' : '');
+    (atual ? '<option value="">↺ A definir (tirar a escolha)</option>' : '');
   box.innerHTML = nomes.map(eq => {
     const meus = lista.filter(ev => (ev.equipe || plano(ev).equipe) === eq);
     const outros = lista.filter(ev => (ev.equipe || plano(ev).equipe) !== eq);
@@ -14805,10 +14814,10 @@ function renderEvPorProdutor(){
   const box = document.getElementById('ev-por-produtor'); if(!box) return;
   const lista = evsDaquiPraFrente();
   const nomes = produtores.map(p=>p.nome);
-  const opcoes = (ev) => (ev.produtor ? '' : '<option value="" selected>IA: '+_escH(plano(ev).produtor||'a definir')+'</option>') +
+  const opcoes = (ev) => (ev.produtor ? '' : '<option value="" selected>A definir'+(plano(ev).produtor ? ' — IA sugere: '+_escH(plano(ev).produtor) : '')+'</option>') +
     nomes.map(n=>'<option value="'+_escH(n)+'" '+(n===ev.produtor?'selected':'')+'>'+_escH(n)+'</option>').join('') +
     '<option value="'+_escH(SEM_PRODUTOR)+'" '+(ev.produtor===SEM_PRODUTOR?'selected':'')+'>'+_escH(SEM_PRODUTOR)+'</option>'+
-    (ev.produtor ? '<option value="">↺ voltar à sugestão da IA</option>' : '');
+    (ev.produtor ? '<option value="">↺ A definir (tirar a escolha)</option>' : '');
   box.innerHTML = nomes.map(pn => {
     const meus = lista.filter(ev => produtorDo(ev) === pn);
     const outros = lista.filter(ev => produtorDo(ev) !== pn);
@@ -17692,6 +17701,8 @@ function contTV(o, D){
 }
 /* produtor do evento — aparece em todos os dias, igual à equipe */
 function produtorTV(o, curto){
+  if(o.ev.produtor === SEM_PRODUTOR) return '';
+  if(!o.ev.produtor) return '<div class="tv-lin"'+(curto?' style="font-size:13.5px;margin-top:4px"':'')+'>🎬 <b style="color:#ffd88a">A definir</b></div>';
   let pn = null; try{ pn = produtorDo(o.ev); }catch(e){}
   if(!pn || pn === SEM_PRODUTOR) return '';
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
