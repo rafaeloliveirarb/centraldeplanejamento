@@ -865,7 +865,7 @@ details.lgbox[open] summary h3::before{content:'▾ '}
           <button class="mini" onclick="puxarPipefy(true)">Puxar agora</button>
         <button class="mini" style="font-weight:800" onclick="abrirPuxarCard()">📥 Puxar card pelo número</button>
           <button class="mini" onclick="limparDuplicados()">🧹 Tirar duplicados</button></div>
-        <div id="pf-status" style="font-size:11.5px;color:var(--muted);margin-top:6px">A cada 15 minutos a Central confere a fase BACKLOG do Pipefy e acrescenta os cards que entraram lá. Não mexe nem apaga nada que já esteja no programa. O token fica em Pipefy → foto do perfil → Configurações da conta → Tokens de acesso pessoal. O número do pipe está no endereço do pipe (app.pipefy.com/pipes/<b>123456</b>).</div>
+        <div id="pf-status" style="font-size:11.5px;color:var(--muted);margin-top:6px">A cada 15 minutos a Central confere o Pipefy inteiro e acrescenta todo card que ainda não está aqui — só fica de fora o que você excluiu. Fica entraram lá. Não mexe nem apaga nada que já esteja no programa. O token fica em Pipefy → foto do perfil → Configurações da conta → Tokens de acesso pessoal. O número do pipe está no endereço do pipe (app.pipefy.com/pipes/<b>123456</b>).</div>
       </div>
       <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <b>📲 Link do motorista</b>
@@ -948,7 +948,7 @@ details.lgbox[open] summary h3::before{content:'▾ '}
       </div>
       <div class="fgrid">
         <label class="f"><i>Nº do pipe (ou vários, separados por vírgula)</i><input id="pf-pipe" placeholder="302123456" onchange="CONFIG.pipefyPipe=this.value.trim();CONFIG.pipefyUltimo='';salvar();renderCadastros()"></label>
-        <label class="f"><i>Fases que entram (separe por vírgula)</i><input id="pf-fases" placeholder="BACKLOG" onchange="CONFIG.pipefyFases=this.value.trim()||'BACKLOG';CONFIG.pipefyBase='';CONFIG.pipefyVistos=[];salvar();renderCadastros()"></label>
+        <label class="f"><i>Fases que entram (vazio = todas as fases)</i><input id="pf-fases" placeholder="todas as fases" onchange="CONFIG.pipefyFases=this.value.trim();CONFIG.pipefyBase='';CONFIG.pipefyVistos=[];salvar();renderCadastros()"></label>
         <label class="f"><i>Endereço da função (cole o que aparece no Supabase)</i><input id="pf-func-in" placeholder="https://….supabase.co/functions/v1/pipefy" onchange="CONFIG.pipefyFuncUrl=this.value.trim();salvar();renderCadastros()"><small id="pf-func-url" style="font-size:11px;color:var(--muted);word-break:break-all"></small></label>
       </div>
       <div style="font-size:12px;margin-top:8px;color:#8a5a00">Se a função foi criada num projeto do Supabase diferente do da Central, cole o endereço dela acima e, no Supabase, abra a função <b>pipefy</b> → <b>Details</b> → desligue <b>Verify JWT</b> → Save.</div>
@@ -2087,7 +2087,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '12/11 16:45';
+const VERSAO = '08/12 10:15';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -2155,11 +2155,18 @@ function separarTimeDesm(id, ligar){
 function trocaMontadorD(id, ix, nome){
   const ev = eventos.find(e=>e.id===id); if(!ev || !temTimeDesm(ev)) return;
   const atual = [...ev.timeD];
-  if(ix >= 0) atual.splice(ix, 1);
+  let saiu = null;
+  if(ix >= 0) saiu = atual.splice(ix, 1)[0];
   if(nome && !atual.includes(nome)) atual.push(nome);
   ev.timeD = atual;
+  if(saiu){
+    const eq = ev.equipe || plano(ev).equipe;
+    /* saiu da desmontagem e também não está na montagem: sai do evento inteiro */
+    if(saiu !== eq && !montadoresBase(ev, eq).includes(saiu)) limparPessoaDoEvento(ev, saiu);
+    else (ev.etapas||[]).forEach(et=>{ if(et.fase === 'desm' && Array.isArray(et.pessoas)) et.pessoas = et.pessoas.filter(x=>x!==saiu); });
+  }
   agendarEscalaEv(id);
-  salvar(); renderQuadro(); verEvento(id);
+  salvar(); renderQuadro(); renderTV(); verEvento(id);
 }
 function addFrenteD(id, nomeEq){
   if(!nomeEq) return;
@@ -2525,6 +2532,7 @@ function padroesConfig(c){
     {nome:'Zona de restrição do Rio (Zona Sul, Tijuca, Centro)', cidade:'Rio de Janeiro', bairros:'Copacabana, Ipanema, Leblon, Leme, Botafogo, Flamengo, Glória, Catete, Laranjeiras, Cosme Velho, Humaitá, Urca, Lagoa, Gávea, Jardim Botânico, Tijuca, Maracanã, Vila Isabel, Grajaú, Andaraí, Rio Comprido, Santa Teresa, São Cristóvão', dias:'uteis', faixas:'06:00-10:00, 17:00-21:00', vucLivre:true, ativo:false}];
   if(!Array.isArray(c.datasEspeciais)) c.datasEspeciais = [];
   if(!Array.isArray(c.excluidos)) c.excluidos = [];   /* eventos excluídos: não voltam pela planilha nem pelo Pipefy */
+  if(c.pipefyFases === 'BACKLOG') c.pipefyFases = '';   /* regra nova (08/12): a Central puxa TODAS as fases; só fica de fora o que foi excluído */
   /* o link do motorista usa o endereço em que a Central está aberta; este campo é só
      para quando ela é aberta de um arquivo no computador (file://) */
   if(c.urlCentral === 'https://conferenciagtp.vercel.app/central-planejamento.html') c.urlCentral = '';   /* endereço de fábrica antigo: dava "página não encontrada" */
@@ -6351,8 +6359,13 @@ function limparDuplicados(){
 }
 /* fases do Pipefy que entram na Central (padrão: só BACKLOG) */
 const semEmoji = s => semAcentoSimples(String(s||'')).replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
-function fasesPipefyFiltro(){ const v = CONFIG.pipefyFases == null ? 'BACKLOG' : String(CONFIG.pipefyFases); return v.split(/[,;]+/).map(semEmoji).filter(Boolean); }
+function fasesPipefyFiltro(){ const v = CONFIG.pipefyFases == null ? '' : String(CONFIG.pipefyFases); return v.split(/[,;]+/).map(semEmoji).filter(Boolean); }
 function faseCasaFiltro(nome, filtro){ const n = semEmoji(nome); return !filtro.length || filtro.some(f => n === f || n.includes(f)); }
+/* o que NUNCA entra sozinho do Pipefy: pedido extra não é evento */
+function pipefyIgnorado(card){
+  const t = semEmoji(card && card.title), f = semEmoji(card && card.current_phase && card.current_phase.name);
+  return t.includes('pedido extra') || f.includes('pedido extra');
+}
 /* card do Pipefy vira a mesma "linha" da planilha: os nomes dos campos passam pelos mesmos sinônimos */
 function cardParaLote(card, pendentes){
   const o = {'Título do card': card.title, 'Fase atual': card.current_phase && card.current_phase.name};
@@ -6397,7 +6410,7 @@ async function puxarPipefy(manual){
     for(const pipe of pipes){
       /* só as fases escolhidas (padrão: BACKLOG) — lê fase por fase, sem varrer o pipe inteiro */
       const dp = await pipefyGQL('query($p: ID!){ pipe(id: $p){ phases{ id name } } }', {p: pipe});
-      const fases = ((dp && dp.pipe && dp.pipe.phases) || []).filter(f => faseCasaFiltro(f.name, filtroFases));
+      const fases = ((dp && dp.pipe && dp.pipe.phases) || []).filter(f => faseCasaFiltro(f.name, filtroFases) && !semEmoji(f.name).includes('pedido extra'));
       fases.forEach(f => usadas.push(f.name));
       for(const fase of fases){
         let after = null, voltas = 0;
@@ -6414,18 +6427,10 @@ async function puxarPipefy(manual){
     /* SÓ ACRESCENTA: o que já estava no BACKLOG quando ligou fica de fora, e evento que já
        existe na Central nunca é mexido nem apagado pelo Pipefy. Entra só card novo na fase. */
     const vistos = new Set((CONFIG.pipefyVistos || []).map(String));
-    if(!CONFIG.pipefyBase){
-      cards.forEach(c => vistos.add(String(c.id)));
-      CONFIG.pipefyVistos = [...vistos]; CONFIG.pipefyBase = new Date().toISOString(); CONFIG.pipefyQuando = CONFIG.pipefyBase;
-      salvar();
-      try{ await sincronizarFasesPipefy(); }catch(e){}
-      const mb = '🔄 Pipefy ligado: os ' + cards.length + ' card(s) que já estavam em ' + usadas.join(', ') + ' ficaram de fora. A partir de agora, todo card que entrar lá vem para a Central.';
-      if(st) st.innerHTML = '<b style="color:#0f8a4d">' + mb + '</b>';
-      toast(mb);
-      return;
-    }
+    if(!CONFIG.pipefyBase){ CONFIG.pipefyBase = new Date().toISOString(); }
     const pendentes = new Set();
-    const novos = cards.filter(c => !vistos.has(String(c.id)));
+    /* TODO card do pipe entra — menos o que já está na Central, o que foi excluído e PEDIDO EXTRA */
+    const novos = cards.filter(c => !pipefyIgnorado(c) && !eventos.some(x => String(x.pipefyId||'') === String(c.id)));
     const alvo = [];
     const nomesNoLote = new Set(); let ligados = ligarCardsAEventos(cards);
     if(!CONFIG.pipefyLigouTudo){ try{ ligados += await ligarTodosPipefy(false); }catch(e){ console.warn('ligar pipefy', e); } }
@@ -6449,7 +6454,7 @@ async function puxarPipefy(manual){
     try{ mudFase = await sincronizarFasesPipefy(); }catch(e){ console.warn('fases pipefy', e); }
     try{ await consertarPeloCardPipefy(); }catch(e){ console.warn('consertar card', e); }
     try{ await preencherEnderecosDaTabela(false); }catch(e){ console.warn('enderecos tabela', e); }
-    const msg = alvo.length ? '🔄 Pipefy: ' + alvo.length + ' evento(s) novo(s) do BACKLOG acrescentado(s) na Central: ' + alvo.map(e=>e.nome).join(', ') : 'Pipefy conferido — nenhum card novo no BACKLOG.';
+    const msg = alvo.length ? '🔄 Pipefy: ' + alvo.length + ' evento(s) acrescentado(s) na Central: ' + alvo.map(e=>e.nome).join(', ') : 'Pipefy conferido — nenhum card novo (os excluídos ficam de fora).';
     if(st) st.innerHTML = '<b style="color:#0f8a4d">' + msg + '</b> ' + cards.length + ' card(s) lidos em ' + usadas.join(', ') + (mudFase.length ? ' · ' + mudFase.length + ' evento(s) mudaram de fase' : '') + ' · ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
     if(manual || alvo.length) toast(msg);
   }catch(e){
@@ -6494,10 +6499,11 @@ async function puxarCardPipefy(txt){
   /* por que não veio sozinho */
   const porque = [];
   const fase = card.current_phase && card.current_phase.name;
+  if(pipefyIgnorado(card)) porque.push('ele é <b>PEDIDO EXTRA</b> — pedido extra não entra sozinho na Central (só puxando aqui, como agora)');
   const pipes = String(CONFIG.pipefyPipe||'').split(/[,;\s]+/).filter(Boolean);
   if(card.pipe && card.pipe.id && pipes.length && !pipes.includes(String(card.pipe.id))) porque.push('o card é do pipe <b>' + _lgEsc(card.pipe.name || card.pipe.id) + '</b>, e a Central só lê o pipe ' + _lgEsc(pipes.join(', ')));
-  if(fase && !faseCasaFiltro(fase, fasesPipefyFiltro())) porque.push('ele está na fase <b>' + _lgEsc(fase) + '</b> — sozinha, a Central só puxa card novo de <b>' + _lgEsc((CONFIG.pipefyFases || 'BACKLOG')) + '</b>');
-  if((CONFIG.pipefyVistos||[]).map(String).includes(String(card.id))) porque.push('ele já estava no BACKLOG quando o Pipefy foi ligado (ou já tinha sido conferido antes), então ficou de fora');
+  if(fase && !faseCasaFiltro(fase, fasesPipefyFiltro())) porque.push('ele está na fase <b>' + _lgEsc(fase) + '</b>, e em "Fases que entram" está escrito <b>' + _lgEsc(CONFIG.pipefyFases) + '</b> — apague aquele campo para a Central puxar de todas as fases');
+  if(foiExcluido(e)) porque.push('ele foi <b>excluído</b> da Central — excluído não volta sozinho (dá para restaurar na 🗑 Lixeira)');
   if(!(e.mont || e.desm)) porque.push('o card está <b>sem data</b> de montagem e de desmontagem');
   else if((dia(fimDesmLote(e)) || '9999') < somaDiaISO(HOJE, -3)) porque.push('as datas dele já passaram (termina ' + fmtD(dia(fimDesmLote(e))) + ')');
   const porqueHtml = porque.length ? '<div style="font-size:12px;color:var(--muted);margin-top:8px"><b>Por que não tinha vindo sozinho:</b><br>• ' + porque.join('<br>• ') + '</div>' : '';
@@ -10546,7 +10552,7 @@ function verEventoCompleto(id){
               (fora ? ' <small style="opacity:.7">('+rotCasa+')</small>' : '')+seloDias+
               ' <button style="border:0;background:transparent;cursor:pointer;padding:0 2px" title="Dias de trabalho desta pessoa no evento (frentes que começam em dias diferentes)" onclick="abreDiasPessoa(\''+ev.id+'\',\''+m.replace(/'/g,"\\'")+'\')">📅</button>'+
               ' <button style="border:0;background:transparent;cursor:pointer;padding:0 2px" title="'+(fo?'Voltar ao trabalho neste evento':'Dar folga neste evento — sai da escala e dos conflitos, sem sair do time')+'" onclick="toggleFolga(\''+ev.id+'\',\''+m.replace(/'/g,"\\'")+'\')">'+(fo?'↩':'💤')+'</button>'+
-              ' <button style="border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0 2px" title="Tirar desta montagem" onclick="trocaMontador(\''+ev.id+'\','+ix+',null)">✕</button></span>';
+              ' <button style="border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0 2px" title="Tirar deste evento — sai da montagem, da desmontagem e do cronograma" onclick="trocaMontador(\''+ev.id+'\','+ix+',null)">✕</button></span>';
           }).join('')+
           '<select style="border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:12.5px;color:var(--ink2)" onchange="if(this.value){trocaMontador(\''+ev.id+'\',-1,this.value)}">'+
             '<option value="">+ trazer montador...</option>'+
@@ -12505,6 +12511,27 @@ function setCampo(id, campo, valor){
   salvar(); renderQuadro(); verEvento(id);
   if(!document.getElementById('v-calendario').classList.contains('hide')) renderCal();
 }
+/* quem sai do evento tem que sair de TUDO: etapas do cronograma, dias próprios, folga, falta e manutenção.
+   (era por aqui que o montador excluído continuava aparecendo na TV: ficava preso numa etapa do cronograma) */
+function limparPessoaDoEvento(ev, nome){
+  if(!ev || !nome) return [];
+  const onde = [];
+  (ev.etapas||[]).forEach(et=>{
+    if(Array.isArray(et.pessoas) && et.pessoas.includes(nome)){
+      et.pessoas = et.pessoas.filter(x=>x!==nome);
+      if(!onde.includes('cronograma')) onde.push('cronograma');
+    }
+  });
+  if(ev.diasPessoa && ev.diasPessoa[nome]){
+    delete ev.diasPessoa[nome];
+    if(!Object.keys(ev.diasPessoa).length) ev.diasPessoa = null;
+    onde.push('dias próprios');
+  }
+  if((ev.folgas||[]).includes(nome)){ ev.folgas = ev.folgas.filter(x=>x!==nome); if(!ev.folgas.length) ev.folgas = null; }
+  if(ev.faltas && ev.faltas[nome]){ delete ev.faltas[nome]; if(!Object.keys(ev.faltas).length) ev.faltas = null; }
+  if(ev.manuts && ev.manuts[nome]){ delete ev.manuts[nome]; if(!Object.keys(ev.manuts).length) ev.manuts = null; }
+  return onde;
+}
 /* troca de montadores na operação: ix>=0 remove, ix=-1 adiciona, ix=-2 volta ao padrão */
 function trocaMontador(id, ix, nome){
   const ev = eventos.find(e=>e.id===id); if(!ev) return;
@@ -12516,12 +12543,16 @@ function trocaMontador(id, ix, nome){
     if(ix >= 0) saiu = atual.splice(ix, 1)[0];
     if(nome && !atual.includes(nome)) atual.push(nome);
     ev.montOp = atual;
-    if(saiu && (ev.folgas||[]).includes(saiu)){ ev.folgas = ev.folgas.filter(x=>x!==saiu); if(!ev.folgas.length) ev.folgas = null; }
-    if(saiu && ev.faltas && ev.faltas[saiu]){ delete ev.faltas[saiu]; if(!Object.keys(ev.faltas).length) ev.faltas = null; }
-    if(saiu && ev.manuts && ev.manuts[saiu]){ delete ev.manuts[saiu]; if(!Object.keys(ev.manuts).length) ev.manuts = null; }
+    if(saiu){
+      const naDesm = temTimeDesm(ev) && ev.timeD.includes(saiu);
+      if(naDesm) ev.timeD = ev.timeD.filter(x=>x!==saiu);
+      const onde = limparPessoaDoEvento(ev, saiu);
+      if(naDesm) onde.unshift('desmontagem');
+      toast('✕ ' + saiu + ' saiu deste evento' + (onde.length ? ' (também da ' + onde.join(', da ') + ')' : '') + '.');
+    }
     agendarEscalaEv(id);
   }
-  salvar(); renderQuadro(); verEvento(id);
+  salvar(); renderQuadro(); renderTV(); verEvento(id);
 }
 
 /* ---- produtores: troca e sugestão ---- */
