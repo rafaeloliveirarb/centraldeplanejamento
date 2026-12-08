@@ -2087,7 +2087,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '08/12 10:15';
+const VERSAO = '08/12 10:30';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -10348,9 +10348,12 @@ function cardEvento(ev, soSetorJC, papel){
       '<div class="rows">'+
         (ev.manutPai ? (function(){ const p = eventos.find(x=>x.id===ev.manutPai);
           return '<div class="row"><span>Manutenção de</span><b>'+(p ? '<a href="#" title="Abrir o evento principal" onclick="event.stopPropagation();event.preventDefault();verEvento(\''+p.id+'\')">'+String(p.nome).replace(/</g,'&lt;')+'</a>' : '—')+'</b></div>'; })() : '')+
-        '<div class="row"><span>Equipe</span><b style="color:'+cor+'">'+(soSetorJC ? (eq===EQUIPE_TERC ? '🤝 '+(ev.tercEmpresa ? String(ev.tercEmpresa).replace(/</g,'&lt;') : 'Terceirizada') : '🏠 '+eq) : selEquipe(ev, 'prodsel'))+
-          (eq===EQUIPE_TERC ? (montadoresOp(ev, eq).length ? ' + '+montadoresOp(ev, eq).length+' da casa' : '') : ' + '+montadoresOp(ev, eq).length)+
-          (ev.montOp?' <span style="color:var(--blue);font-weight:500">com troca</span>':'')+'</b></div>'+
+        (function(){ const eqAD = equipeADefinir(ev);
+          return '<div class="row"><span>Equipe</span><b style="color:'+(eqAD ? 'var(--ink2)' : cor)+'">'+
+            (soSetorJC ? (eqAD ? 'A definir' : (eq===EQUIPE_TERC ? '🤝 '+(ev.tercEmpresa ? String(ev.tercEmpresa).replace(/</g,'&lt;') : 'Terceirizada') : '🏠 '+eq)) : selEquipe(ev, 'prodsel'))+
+            (eqAD ? '' :
+              (eq===EQUIPE_TERC ? (montadoresOp(ev, eq).length ? ' + '+montadoresOp(ev, eq).length+' da casa' : '') : ' + '+montadoresOp(ev, eq).length)+
+              (ev.montOp?' <span style="color:var(--blue);font-weight:500">com troca</span>':''))+'</b></div>'; })()+
         (seloConfianca(ev, s.a) ? '<div class="row" style="border:none;padding-top:0"><span></span><b style="font-weight:500">'+seloConfianca(ev, s.a)+'</b></div>' : '')+
         (soSetorJC ? '' : contatosCard(ev))+
         (ev.semCaminhao ? '<div class="row"><span>Caminhão</span><b style="color:var(--muted)">🚫 sem caminhão — só a equipe</b></div>' : '')+
@@ -11725,11 +11728,16 @@ function progressoHtml(ev){
 }
 
 /* ===== EDIÇÃO RÁPIDA (card e lista) ===== */
+/* sem equipe escolhida, de hoje para frente, mostra "A definir" (a sugestão vira só uma dica) */
+function equipeADefinir(ev){ return !ev.equipe && (!ev.mont || dia(ev.mont) >= HOJE); }
 function selEquipe(ev, cls, estilo){
   const a = plano(ev), eq = ev.equipe;
   const nomes = equipes.filter(e=>e.nome !== EQUIPE_TERC).map(e=>e.nome);
+  const sug = a.equipe===EQUIPE_TERC ? 'terceirizada' : (a.equipe || '');
   return '<select class="'+(cls||'')+'" style="'+(estilo||'')+'" title="Trocar a equipe" onclick="event.stopPropagation()" onchange="quickEquipe(\''+ev.id+'\',this.value)">'+
-    (eq ? '' : '<option value="" selected>IA: '+(a.equipe===EQUIPE_TERC?'terceirizada':(a.equipe||'a definir'))+'</option>')+
+    (eq ? '' : (equipeADefinir(ev)
+      ? '<option value="" selected>A definir'+(sug ? ' — IA sugere: '+sug : '')+'</option>'
+      : '<option value="" selected>IA: '+(sug||'a definir')+'</option>'))+
     nomes.map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'" '+(n===eq?'selected':'')+'>🏠 '+n+'</option>').join('')+
     '<option value="'+EQUIPE_TERC+'" '+(eq===EQUIPE_TERC?'selected':'')+'>🤝 '+(ev.tercEmpresa ? String(ev.tercEmpresa).replace(/</g,'&lt;') : 'Terceirizada')+'</option>'+
     (eq ? '<option value="">↺ voltar à sugestão da IA</option>' : '')+'</select>';
@@ -17061,8 +17069,18 @@ function statusTV(hs, D, o){
   if(m >= sai - 60) return {cls:'agora', txt: m >= sai ? 'SAINDO' : 'SAI EM ' + (sai - m) + ' MIN'};
   return {cls:'', txt:'AGUARDANDO'};
 }
+/* caminhão decidido de verdade: escolhido no card, ou com motorista/dia/hora marcados na logística */
+function frotaDecidida(ev, fase){
+  if(ev.semCaminhao) return true;
+  if(fase==='desm' && temFrotaDesm(ev) && ev.veiculosD && ev.veiculosD.length) return true;
+  if(ev.veiculos && ev.veiculos.length) return true;
+  const es = (fase==='desm' ? (ev.escalaD || []) : (ev.escala || []));
+  return es.some(x => x && (x.motorista || x.hora || x.dia));
+}
 function cardTV(o, D){
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const eqDecidida = !!(o.ev.equipe || (o.ev.montOp && o.ev.montOp.length));
+  const camDecidido = frotaDecidida(o.ev, o.fase);
   const hs = saidaDaOp(o, D);
   const cam = situacaoCaminhao(o, D);
   const st = cam.length ? {cls: cam.every(c=>c.local) ? '' : 'agora', txt: cam.every(c=>c.local) ? 'NO LOCAL' : 'A CAMINHO'} : statusTV(hs, D, o);
@@ -17082,8 +17100,9 @@ function cardTV(o, D){
         ? '<span>🚚 junto com '+esc(hs.primeira)+'</span><span>sai <b>'+hs.saida+'</b></span><span>chega ≈'+hs.chegada+'</span>'
         : '<span>sai <b>'+hs.saida+'</b>'+(hs.vespera?' <small>(véspera)</small>':'')+'</span>'+(hs.ponte?'<span>🌉 ponte '+hs.ponte+'</span>':'')+'<span>chega '+hs.chegada+'</span>'+((D!==HOJE && hs.fase!=='desm')?'<span>📦 carrega '+fmtD(hs.carregarDia).slice(0,5)+'</span>':''))+'</div>'
        : ((o.hora && !o.fora) ? '<div class="tv-hor"><span>'+(o.fase==='desm'?'desmontagem':'montagem')+' às <b>'+o.hora+'</b></span></div>' : ''))+
-    (o.viagens.length ? '<div class="tv-lin">'+o.viagens.map(x=>'<span class="tv-cam'+((x.manut||(!x.motorista&&!x.jaLocal))?' ruim':'')+'">'+esc(x.v.tipo+' '+x.v.placa)+(function(){ try{ if(!ehCarreta(x.v)) return ''; const c = cavaloObj(cavaloDe(o.ev, x.fase||o.fase, x.v.id)); return c ? ' 🚛 '+esc(c.placa) : ''; }catch(e){ return ''; } })()+(function(){ const cg = cargaViagem(o.ev, x.fase||o.fase, x.i); return cg ? ' · 📦 '+esc(cg) : ''; })()+' · '+(x.jaLocal?'já no local':esc(x.motorista||'SEM MOTORISTA'))+(x.motorista && !x.jaLocal && motoristaNaBase(x.motorista, D) ? ' ⚠ está na BASE' : '')+(x.hSai?' · sai '+x.hSai:'')+(x.junto?' 🔗':'')+'</span>').join('')+'</div>' : '')+
-    (semLider.length ? equipesTV(o) : '')+
+    (o.viagens.length && !camDecidido ? '<div class="tv-lin">🚚 <b style="color:#ffd88a">A definir</b></div>' : '')+
+    (o.viagens.length && camDecidido ? '<div class="tv-lin">'+o.viagens.map(x=>'<span class="tv-cam'+((x.manut||(!x.motorista&&!x.jaLocal))?' ruim':'')+'">'+esc(x.v.tipo+' '+x.v.placa)+(function(){ try{ if(!ehCarreta(x.v)) return ''; const c = cavaloObj(cavaloDe(o.ev, x.fase||o.fase, x.v.id)); return c ? ' 🚛 '+esc(c.placa) : ''; }catch(e){ return ''; } })()+(function(){ const cg = cargaViagem(o.ev, x.fase||o.fase, x.i); return cg ? ' · 📦 '+esc(cg) : ''; })()+' · '+(x.jaLocal?'já no local':esc(x.motorista||'SEM MOTORISTA'))+(x.motorista && !x.jaLocal && motoristaNaBase(x.motorista, D) ? ' ⚠ está na BASE' : '')+(x.hSai?' · sai '+x.hSai:'')+(x.junto?' 🔗':'')+'</span>').join('')+'</div>' : '')+
+    (eqDecidida ? (semLider.length ? equipesTV(o) : '') : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
     produtorTV(o)+
     etapasNoDia(o.ev, D).map(x=>'<div class="tv-lin">🧩 <b>'+esc(x.nome)+'</b>'+((x.pessoas||[]).length ? ': '+esc(x.pessoas.join(', ')) : '')+'</div>').join('')+
     (function(){ if(o.fase === 'desm') return ''; try{
