@@ -234,6 +234,33 @@ body.escuro .base-lin span{background:#3a2e17;color:#f0cf8f}
   #quadro,#quadro-jc{grid-template-columns:1fr}
   .daycol{border-left:none!important;padding:0!important}
 }
+/* ---------- busca única no topo ---------- */
+#busca-global{width:210px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;font:inherit;font-size:13px;background:#fff}
+#busca-global:focus{outline:none;border-color:#1c4fa0;width:280px}
+#bg-drop{display:none;position:absolute;top:calc(100% + 6px);right:0;width:360px;max-width:92vw;max-height:65vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(20,30,60,.18);z-index:9000;padding:6px}
+#bg-drop .bg-it{display:flex;gap:8px;align-items:baseline;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+#bg-drop .bg-it:hover{background:#eef3fb}
+#bg-drop .bg-it b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bg-drop .bg-it small{color:var(--muted);white-space:nowrap}
+#bg-drop .bg-tit{padding:7px 10px 2px;font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--muted)}
+/* ---------- modo celular: botões maiores + barra de atalhos embaixo ---------- */
+#nav-cel{display:none}
+@media (max-width:760px){
+  body{padding-bottom:72px}
+  .tabbar{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  #busca-global{width:130px;font-size:16px}
+  #busca-global:focus{width:170px}
+  .ev .rows select,.ev select.prodsel{min-height:42px;font-size:15px}
+  .ev .evbtns button,.ev .botoes button,article.ev button{min-height:44px;font-size:14.5px}
+  article.ev .mtag{padding:8px 10px;font-size:13.5px}
+  .ev .rows .row{padding:9px 0}
+  button.mini{min-height:38px;padding:8px 12px;font-size:13px}
+  input[type="time"],input[type="date"]{min-height:40px;font-size:15px}
+  #ov-ev .sec button, #ov-ev select, #ov-ev input{min-height:42px;font-size:15px}
+  #nav-cel{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6000;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(20,30,60,.08)}
+  #nav-cel button{border:0;background:none;font-size:10.5px;font-weight:800;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 10px}
+  #nav-cel button span{font-size:21px;line-height:1}
+}
 
 /* ---------- card do evento ---------- */
 .ev{background:var(--card);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
@@ -576,8 +603,21 @@ details.lgbox[open] summary h3::before{content:'▾ '}
 </head>
 <body>
 
+<nav id="nav-cel">
+  <button onclick="irPara('quadro')"><span>📋</span>Quadro</button>
+  <button onclick="irPara('logistica')"><span>🚚</span>Logística</button>
+  <button onclick="irPara('calendario')"><span>📅</span>Calendário</button>
+  <button onclick="abrirTV()"><span>📺</span>TV</button>
+  <button onclick="document.getElementById('busca-global').focus()"><span>🔎</span>Buscar</button>
+</nav>
 <div style="display:flex;align-items:center;gap:12px">
   <nav class="tabbar" id="tabs" style="flex:1"></nav>
+  <span id="bg-box" style="position:relative">
+    <input id="busca-global" placeholder="🔎 evento, placa, nome, cidade…" autocomplete="off"
+      oninput="bgBusca(this.value)" onfocus="bgBusca(this.value)"
+      onkeydown="if(event.key==='Escape'){this.value='';bgFechar();this.blur()} if(event.key==='Enter'){bgPrimeiro()}">
+    <div id="bg-drop"></div>
+  </span>
   <span class="syncpill off" id="sync-status" title="Estado do quadro compartilhado — toque para ver detalhes" style="cursor:pointer" onclick="abrirDiagNuvem()">carregando…</span>
 </div>
 
@@ -1617,6 +1657,7 @@ const Store = (() => {
    ========================================================= */
 /* link do motorista: a mesma Central abre só a tela de compartilhar a localização */
 if(typeof location !== 'undefined' && /^#motorista=/.test(location.hash || '')) window.__modoMotorista = true;
+if(typeof location !== 'undefined' && /^#recebi=/.test(location.hash || '')) window.__modoRecebi = true;
 const NUVEM = {
   url: 'https://isnczssssikqjukpecsf.supabase.co',
   key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlzbmN6c3Nzc2lrcWp1a3BlY3NmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEzNzQ0NDYsImV4cCI6MjEwNjk1MDQ0Nn0.k4VNcRSlP6rrhw22zgDnWbZkZw-eaTjt2iZccsC703E'
@@ -1846,6 +1887,7 @@ async function nuvemCarregar(){
   (cf.data||[]).forEach(r=>{
     const d = r.dados || {};
     if(String(r.chave||'').startsWith('loc:')){ LOCS[r.chave.slice(4)] = d; return; }
+    if(String(r.chave||'').startsWith('visto:')){ VISTOS[r.chave.slice(6)] = d; return; }
     if(r.chave==='cadastros'){
       if(d.produtores) produtores = d.produtores;
       if(d.equipes) equipes = d.equipes;
@@ -2056,6 +2098,7 @@ function nuvemEscutar(){
       if(Date.now() - ignorarRealtime < 2500) return;
       if(p.new && String(p.new.chave||'').startsWith('msg:')){ try{ recadoChegou(p.new.dados); }catch(e){} return; }
       if(p.new && String(p.new.chave||'').startsWith('loc:')){ LOCS[p.new.chave.slice(4)] = p.new.dados; try{ renderTV(); }catch(e){} return; }
+      if(p.new && String(p.new.chave||'').startsWith('visto:')){ VISTOS[p.new.chave.slice(6)] = p.new.dados; try{ if(!document.getElementById('v-logistica').classList.contains('hide')) renderLogistica(); }catch(e){} return; }
       if((p.new && String(p.new.chave||'').startsWith('anexo:')) || (p.old && String(p.old.chave||'').startsWith('anexo:'))) return;   /* anexos do cronograma: só quem abre o cronograma baixa */
       if((p.new && String(p.new.chave||'').startsWith('foto:')) || (p.old && String(p.old.chave||'').startsWith('foto:'))) return;     /* fotos da carga: só quem abre a galeria baixa */
       if((p.new && String(p.new.chave||'').startsWith('check:')) || (p.old && String(p.old.chave||'').startsWith('check:'))) return;   /* checklists do caminhão: lidos só quando alguém abre */
@@ -2087,7 +2130,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '08/12 10:40';
+const VERSAO = '08/12 12:00';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -2532,6 +2575,8 @@ function padroesConfig(c){
     {nome:'Zona de restrição do Rio (Zona Sul, Tijuca, Centro)', cidade:'Rio de Janeiro', bairros:'Copacabana, Ipanema, Leblon, Leme, Botafogo, Flamengo, Glória, Catete, Laranjeiras, Cosme Velho, Humaitá, Urca, Lagoa, Gávea, Jardim Botânico, Tijuca, Maracanã, Vila Isabel, Grajaú, Andaraí, Rio Comprido, Santa Teresa, São Cristóvão', dias:'uteis', faixas:'06:00-10:00, 17:00-21:00', vucLivre:true, ativo:false}];
   if(!Array.isArray(c.datasEspeciais)) c.datasEspeciais = [];
   if(!Array.isArray(c.excluidos)) c.excluidos = [];   /* eventos excluídos: não voltam pela planilha nem pelo Pipefy */
+  if(!c.rotOrdem || typeof c.rotOrdem !== 'object' || Array.isArray(c.rotOrdem)) c.rotOrdem = {};   /* ordem escolhida das paradas de cada caminhão (dia|veículo -> [paradas]) */
+  try{ Object.keys(c.rotOrdem).forEach(k=>{ if(String(k).slice(0,10) < somaDiaISO(HOJE, -30)) delete c.rotOrdem[k]; }); }catch(e){}
   if(c.pipefyFases === 'BACKLOG') c.pipefyFases = '';   /* regra nova (08/12): a Central puxa TODAS as fases; só fica de fora o que foi excluído */
   /* o link do motorista usa o endereço em que a Central está aberta; este campo é só
      para quando ela é aberta de um arquivo no computador (file://) */
@@ -5319,7 +5364,7 @@ function importarQuant(){
 /* ================= MOTORISTA NO MAPA =================
    O motorista abre o link no celular, toca em "Iniciar viagem" e a posição vai para a nuvem
    (plan_config, chave loc:<evento>|<fase>|<dia>|<vaga>). A Tela do galpão mostra onde está e quando chega. */
-let LOCS = {}, ETA = {};
+let LOCS = {}, ETA = {}, VISTOS = {};
 function baseCentral(){
   /* o link tem que abrir a MESMA Central que você está usando: o endereço desta página */
   if(typeof location !== 'undefined' && /^https?:/.test(location.protocol)) return location.origin + location.pathname;
@@ -5396,6 +5441,16 @@ function situacaoCaminhao(o, D){
 }
 /* ---- página do celular do motorista ---- */
 let motWatch = null, motUltimoEnvio = 0, motWake = null, motHB = null;
+let MOT_VELS = [];   /* últimas velocidades boas, para prever a chegada */
+function etaMot(dados, dest){
+  if(!dest || dados.lat == null) return null;
+  const km = distLinha(dados, dest) * 1.3;   /* linha reta vira estrada */
+  if(dados.vel != null && dados.vel > 8){ MOT_VELS.push(dados.vel); if(MOT_VELS.length > 6) MOT_VELS.shift(); }
+  let vm = 45; try{ vm = cfgSaida().vel || 45; }catch(e){}
+  if(MOT_VELS.length >= 2) vm = MOT_VELS.reduce((a,b)=>a+b,0) / MOT_VELS.length;
+  const min = Math.max(1, Math.round(km / Math.max(15, vm) * 60));
+  return {km: Math.round(km), min, eta: hm(new Date().getHours()*60 + new Date().getMinutes() + min)};
+}
 /* ===== CHECKLIST DO CAMINHÃO (antes de sair) =====
    Fica guardado em plan_config na chave  check:<idDoCaminhão>:<quando>  —
    um registro por viagem, para consultar depois caminhão por caminhão. */
@@ -5429,6 +5484,50 @@ function fotoComprimir(file, cb){
 }
 function fotoSoB64(dataUrl){ return String(dataUrl||'').split(',')[1] || ''; }
 const MOT_OBS = [];      /* recados que o motorista escreve durante a viagem */
+function slugVisto(s){ return semAcentoSimples(String(s||'')).replace(/[^a-z0-9]+/g,'-'); }
+function linkRecebi(ev, quem){
+  const b = baseCentral(); if(!b || !quem) return null;
+  return b + '#recebi=' + encodeURIComponent(ev.id + '|' + quem);
+}
+function paginaRecebi(){
+  const [evId, quem] = decodeURIComponent(location.hash.replace(/^#recebi=/,'')).split('|');
+  const ev = eventos.find(e=>e.id===evId);
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const div = document.createElement('div');
+  div.id = 'mot-page';
+  div.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0f1733;color:#fff;font-family:Segoe UI,Arial,sans-serif;overflow:auto;padding:26px 18px';
+  const ja = VISTOS[evId + ':' + slugVisto(quem)];
+  div.innerHTML = !ev
+    ? '<h2>Evento não encontrado</h2><p>Pode ser a internet. Toque para tentar de novo.</p><button onclick="location.reload()" style="display:block;width:100%;margin-top:16px;padding:16px;font-size:18px;font-weight:800;border:0;border-radius:14px;background:#f0851e;color:#fff">🔄 Tentar de novo</button>'
+    : '<div style="font-size:14px;color:#aab4d4">CONFIRMAÇÃO DE ESCALA</div>'+
+      '<h1 style="font-size:25px;margin:8px 0 4px;line-height:1.25">'+esc(ev.nome)+'</h1>'+
+      (ev.mont ? '<div style="font-size:16px;color:#dfe6ff;margin-top:6px">🔨 Montagem: <b>'+esc(dia(ev.mont)===dia(fimMont(ev)) ? fmtDH(ev.mont) : periodo2(ev.mont, fimMont(ev)))+'</b></div>' : '')+
+      (ev.desm ? '<div style="font-size:16px;color:#dfe6ff;margin-top:4px">📤 Desmontagem: <b>'+esc(dia(ev.desm)===dia(fimDesm(ev)) ? fmtDH(ev.desm) : periodo2(ev.desm, fimDesm(ev)))+'</b></div>' : '')+
+      ((ev.local && ev.local!=='—') || (ev.cidade && ev.cidade!=='—') ? '<div style="font-size:16px;color:#dfe6ff;margin-top:4px">📍 '+esc([ev.local, ev.cidade].filter(z=>z && z!=='—').join(' — '))+'</div>' : '')+
+      '<div style="font-size:21px;font-weight:800;color:#ffd79a;margin:16px 0 4px">👤 '+esc(quem)+'</div>'+
+      (ja
+        ? '<div id="rc-ok" style="margin-top:14px;background:#15381f;border:1px solid #1e6b3c;border-radius:14px;padding:18px;font-size:19px;font-weight:800;color:#8ee6ac">✅ Escala confirmada às '+esc(ja.hhmm || '')+(ja.quando ? ' de '+fmtD(dia(ja.quando)).slice(0,5) : '')+'</div>'
+        : '<button id="rc-btn" style="display:block;width:100%;margin-top:14px;padding:20px;font-size:20px;font-weight:800;border:0;border-radius:14px;background:#17a05e;color:#fff">✅ RECEBI A ESCALA</button>'+
+          '<div id="rc-st" style="margin-top:12px;font-size:15px;color:#ffb25e;line-height:1.5"></div>'+
+          '<div style="margin-top:14px;font-size:14px;color:#aab4d4;line-height:1.5">Um toque e a Central marca que você recebeu — todo mundo vê que está confirmado.</div>');
+  document.body.innerHTML = '';
+  document.body.appendChild(div);
+  const b2 = document.getElementById('rc-btn');
+  if(b2) b2.onclick = async ()=>{
+    b2.disabled = true; b2.textContent = 'confirmando…';
+    const quando = new Date().toISOString();
+    const dados = {quem, hhmm: new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), quando, ev: evId, evNome: ev.nome};
+    try{
+      const r = await sb.from('plan_config').upsert({chave:'visto:' + evId + ':' + slugVisto(quem), dados, atualizado_em: quando});
+      if(r.error) throw r.error;
+      VISTOS[evId + ':' + slugVisto(quem)] = dados;
+      b2.outerHTML = '<div style="margin-top:14px;background:#15381f;border:1px solid #1e6b3c;border-radius:14px;padding:18px;font-size:19px;font-weight:800;color:#8ee6ac">✅ Confirmado às '+dados.hhmm+'. Obrigado!</div>';
+    }catch(e){
+      b2.disabled = false; b2.textContent = '✅ RECEBI A ESCALA';
+      const st2 = document.getElementById('rc-st'); if(st2) st2.textContent = '⚠ Sem internet agora — tente de novo.';
+    }
+  };
+}
 function paginaMotorista(){
   const [evId, fase, D, i] = decodeURIComponent(location.hash.replace(/^#motorista=/,'')).split('|');
   const ev = eventos.find(e=>e.id===evId);
@@ -5462,6 +5561,10 @@ function paginaMotorista(){
     (hs ? '<div style="font-size:18px;margin-top:10px;color:#ffb25e;font-weight:700">Sair '+hs.saida+(hs.ponte?' · ponte até '+hs.ponte:'')+' · chegar '+hs.chegada+'</div>' : '')+
     '<button id="mot-ini" style="display:block;width:100%;margin-top:22px;padding:20px;font-size:21px;font-weight:800;border:0;border-radius:14px;background:#f0851e;color:#fff">▶ INICIAR VIAGEM</button>'+
     '<div id="mot-aviso" style="display:none;margin-top:12px;background:#15381f;border:1px solid #1e6b3c;border-radius:12px;padding:12px 14px;font-size:15.5px;color:#bff0d0;line-height:1.5">📡 <b>Viagem ligada.</b> Pode bloquear a tela ou abrir o Google Maps — a localização continua indo sozinha. Se o celular desligar ou o navegador fechar, é só abrir este link de novo: ela volta sozinha, sem apertar nada.</div>'+
+    '<div id="mot-rota" style="display:none;margin-top:12px">'+
+      '<div id="mot-eta" style="background:#1b2750;border:1px solid #2c3a6e;border-radius:12px;padding:12px 14px;font-size:17.5px;font-weight:700;color:#ffd79a;line-height:1.5">🧭 Esperando o primeiro ponto do GPS…</div>'+
+      '<div id="mot-mapa" style="height:280px;border-radius:12px;margin-top:8px;overflow:hidden;background:#17224a"></div>'+
+    '</div>'+
     '<button id="mot-cheguei" style="display:block;width:100%;margin-top:12px;padding:16px;font-size:18px;font-weight:700;border:0;border-radius:14px;background:#17a05e;color:#fff">✅ CHEGUEI NO LOCAL</button>'+
     '<a href="'+linkMapa(ev)+'" style="display:block;text-align:center;margin-top:12px;padding:14px;font-size:17px;border-radius:14px;background:#26356e;color:#fff;text-decoration:none">🗺 Abrir rota no Google Maps</a>'+
     '<button id="mot-saindo" style="display:block;width:100%;margin-top:12px;padding:16px;font-size:18px;font-weight:700;border:0;border-radius:14px;background:#c47a1e;color:#fff">🔙 SAINDO DO LOCAL</button>'+
@@ -5490,10 +5593,15 @@ function paginaMotorista(){
       chk: CHK_RESUMO || (LOCS[chave]||{}).chk || null,
       obs: MOT_OBS.length ? MOT_OBS : ((LOCS[chave]||{}).obs || null)};
     if(dados.lat == null && LOCS[chave]){ dados.lat = LOCS[chave].lat; dados.lon = LOCS[chave].lon; }
+    /* quanto falta e que horas chega — voltando, o destino é o galpão */
+    const destEta = (dados.saiu || dados.status === 'saindo') ? (CONFIG.galpaoCoord || null) : evGeo(ev);
+    const et = (['caminho','inicio','saindo'].includes(dados.status)) ? etaMot(dados, destEta) : null;
+    if(et){ dados.fkm = et.km; dados.eta = et.eta; dados.emin = et.min; }
     LOCS[chave] = dados;
     try{ const r = await sb.from('plan_config').upsert({chave:'loc:' + chave, dados, atualizado_em: new Date().toISOString()}); if(r.error) throw r.error;
       st((status==='galpao' ? '🏠 Volta ao galpão avisada às ' : status==='inicio' ? '▶ Saída do galpão registrada às ' : status==='saindo' ? '🔙 Saída do local avisada às ' : status==='local' ? '✅ Chegada avisada às ' : status==='abriu' ? '👋 A logística já sabe que você abriu, às ' : '📡 Localização enviada às ') + hhmm + (dados.vel != null ? ' · ' + dados.vel + ' km/h' : '') + (motWatch != null ? '. Pode bloquear a tela — a viagem continua ligada.' : '. Toque em INICIAR VIAGEM na hora de sair.')); }
     catch(e){ st('⚠ Sem internet agora — tento de novo sozinho.'); }
+    try{ atualizarRotaMot(dados, destEta, et); }catch(e){}
     /* chegou perto do local: avisa sozinho */
     const dest = evGeo(ev);
     if((!status || status === 'caminho') && dest && dados.lat != null && distLinha(dados, dest) < 0.3 && !(LOCS[chave]||{}).chegou){ enviar(pos, 'local'); }
@@ -5519,10 +5627,55 @@ function paginaMotorista(){
     const b = document.getElementById('mot-ini');
     if(b){ b.textContent = '📡 VIAGEM EM ANDAMENTO'; b.style.background = '#26356e'; }
     const av = document.getElementById('mot-aviso'); if(av) av.style.display = 'block';
+    try{ iniciarMapaMot(); }catch(e){}
     if(!((LOCS[chave]||{}).partiu)){            /* hora real da saída do galpão */
       motUltimoEnvio = 0;
       try{ navigator.geolocation.getCurrentPosition(pos=>enviar(pos, 'inicio'), ()=>enviar(null, 'inicio'), {timeout:12000}); }
       catch(e){ enviar(null, 'inicio'); }
+    }
+  };
+  /* ---- mapa da viagem: o trajeto vai sendo desenhado e a chegada é recalculada a cada posição ---- */
+  let motMapa = null, motMarca = null, motLinha = null, motDestM = null, motFitT = 0;
+  const motTraj = [];
+  const iniciarMapaMot = ()=>{
+    const bx = document.getElementById('mot-rota'); if(bx) bx.style.display = 'block';
+    carregarLeaflet().then(()=>{
+      if(motMapa || !document.getElementById('mot-mapa')) return;
+      motMapa = L.map('mot-mapa', {zoomControl:false, attributionControl:false});
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:18}).addTo(motMapa);
+      const dest = evGeo(ev);
+      if(dest) motDestM = L.circleMarker([dest.lat, dest.lon], {radius:10, color:'#17a05e', fillColor:'#17a05e', fillOpacity:.9}).addTo(motMapa);
+      const g = CONFIG.galpaoCoord;
+      if(g) L.circleMarker([g.lat, g.lon], {radius:7, color:'#9fb0dd', fillColor:'#9fb0dd', fillOpacity:.8}).addTo(motMapa);
+      const l0 = LOCS[chave];
+      motMapa.setView((l0 && l0.lat != null) ? [l0.lat, l0.lon] : (dest ? [dest.lat, dest.lon] : [-22.7057, -42.6573]), 10);
+      if(l0 && l0.lat != null) atualizarRotaMot(l0, dest, null);
+    }).catch(()=>{ const e2 = document.getElementById('mot-mapa'); if(e2) e2.style.display = 'none'; });
+  };
+  const atualizarRotaMot = (dados, dest, et)=>{
+    const e1 = document.getElementById('mot-eta');
+    if(e1){
+      const l2 = LOCS[chave] || {};
+      if(et) e1.innerHTML = (dados.saiu ? '🏠 Voltando ao galpão — faltam' : '🏁 Faltam') + ' <b style="font-size:21px">~' + et.km + ' km</b> · chega <b style="font-size:21px">≈ ' + et.eta + '</b> <small style="color:#9fb0dd">(' + durTxt(et.min) + ')</small>';
+      else if(l2.chegou && !l2.saiu) e1.innerHTML = '✅ No local desde <b>' + l2.chegou + '</b>';
+      else if(l2.voltou) e1.innerHTML = '🏠 De volta ao galpão às <b>' + l2.voltou + '</b>';
+    }
+    if(!motMapa || !window.L || dados.lat == null) return;
+    const p = [dados.lat, dados.lon];
+    const u = motTraj[motTraj.length-1];
+    if(!u || u[0] !== p[0] || u[1] !== p[1]){ motTraj.push(p); if(motTraj.length > 600) motTraj.shift(); }
+    if(!motMarca) motMarca = L.circleMarker(p, {radius:9, color:'#f0851e', fillColor:'#f0851e', fillOpacity:.95}).addTo(motMapa);
+    else motMarca.setLatLng(p);
+    if(!motLinha) motLinha = L.polyline(motTraj, {color:'#f0851e', weight:4, opacity:.85}).addTo(motMapa);
+    else motLinha.setLatLngs(motTraj);
+    /* enquadra caminhão + destino de vez em quando (não briga com o dedo do motorista) */
+    if(Date.now() - motFitT > 60000){
+      motFitT = Date.now();
+      try{
+        const alvo = (dados.saiu || dados.status === 'saindo') ? CONFIG.galpaoCoord : evGeo(ev);
+        if(alvo) motMapa.fitBounds(L.latLngBounds([p, [alvo.lat, alvo.lon]]).pad(0.3));
+        else motMapa.setView(p, 13);
+      }catch(e){}
     }
   };
   /* ---- fotos da carga: antes de sair e na hora de voltar ---- */
@@ -9097,6 +9250,7 @@ function renderLogistica(){
     '<div class="lgtop"><div><h2 style="margin:0">🚚 Painel de logística</h2><small style="color:var(--muted)">arraste uma viagem para outro caminhão, motorista ou dia · clique para abrir o evento</small></div>'+
       '<div style="position:relative;flex:1;min-width:170px;max-width:330px"><input id="lg-busca" placeholder="🔍 evento, placa ou motorista" oninput="lgBusca(this.value)" autocomplete="off" style="width:100%;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px"><div id="lg-busca-res" style="display:none;position:absolute;top:39px;left:0;right:0;z-index:60;border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 10px 26px rgba(20,30,60,.18)"></div></div>'+
       '<button class="pill" style="background:#0f8a4d;color:#fff;border-color:#0f8a4d" onclick="abrirZapMotoristas(somaDiaISO(HOJE,1))">📲 WhatsApp: motoristas e equipes</button>'+
+      '<button class="pill" style="background:#a86412;color:#fff;border-color:#a86412" title="A programação de amanhã inteira numa mensagem só, pronta para o grupo" onclick="abrirResumoDia(1)">📣 Resumo de amanhã</button>'+
       (LG_UNDO.length ? '<button class="pill" title="'+_lgEsc(LG_UNDO[LG_UNDO.length-1].rotulo)+' (Ctrl+Z)" onclick="lgDesfazer()">↩ Desfazer ('+LG_UNDO.length+')</button>' : '')+
       (vista==='semana' ? '<button class="pill" onclick="logMover(-7)">‹ semana</button><button class="pill" onclick="logMover(-1)">‹</button><button class="pill" onclick="logMover(0)">Hoje</button><button class="pill" onclick="logMover(1)">›</button><button class="pill" onclick="logMover(7)">semana ›</button>' : '')+
     '</div>'+
@@ -9114,7 +9268,7 @@ function renderLogistica(){
       '<tr class="lgsec"><td colspan="8">🧑‍✈️ MOTORISTAS</td></tr>'+corpoM+
     '</tbody></table></div>'+
     '';
-  box.innerHTML = topo + cockpit + htmlViagensVivas() + htmlRoteiros() + corpo;
+  box.innerHTML = topo + cockpit + htmlViagensVivas() + htmlConfirma() + htmlRoteiros() + corpo;
   /* posições novas de 45 em 45 segundos enquanto o painel estiver aberto */
   if(Date.now() - LG_LOCS_T > 45000){
     LG_LOCS_T = Date.now();
@@ -9141,7 +9295,8 @@ function statusVivo(ev, x, D, l){
   if(l.status === 'local' || l.chegou) return {cor:'#0f8a4d', txt:'✅ no local' + (l.chegou ? ' desde ' + l.chegou : '')};
   if(l.status === 'abriu') return {cor:'#a86412', txt:'👀 abriu o link ' + hh + ' — ainda não tocou em INICIAR VIAGEM'};
   const e = ETA[[ev.id, x.fase||'mont', D, x.i].join('|')] || ETA[[ev.id, 'desm', D, x.i].join('|')];
-  return {cor:'#b0483c', txt:'🚚 em viagem · posição ' + hamin(l.t) + (l.vel != null ? ' · ' + l.vel + ' km/h' : '') + (e ? ' · chega ≈ ' + e.hora : '')};
+  return {cor:'#b0483c', txt:'🚚 em viagem · posição ' + hamin(l.t) + (l.vel != null ? ' · ' + l.vel + ' km/h' : '') +
+    (l.fkm != null ? ' · faltam ~' + l.fkm + ' km' : '') + (e ? ' · chega ≈ ' + e.hora : (l.eta ? ' · chega ≈ ' + l.eta : ''))};
 }
 function _minHM(s){ const m = /^(\d{1,2}):(\d{2})/.exec(String(s||'')); return m ? (+m[1])*60 + (+m[2]) : null; }
 function tempoPills(hs, l, ev, fase){
@@ -9562,10 +9717,35 @@ function roteirosDoDia(D){
   });
   const L = Object.values(porV);
   L.forEach(r=>r.paradas.sort((a,b)=>String(a.sai||'99').localeCompare(String(b.sai||'99'))));
+  L.forEach(r=>rotOrdenar(D, r.v.id, r.paradas));
   L.sort((a,b)=>(b.paradas.length - a.paradas.length) || String((a.paradas[0]||{}).sai||'99').localeCompare(String((b.paradas[0]||{}).sai||'99')));
   return L;
 }
 function rotCamNav(d){ LG_ROT_D = Math.max(-30, Math.min(30, LG_ROT_D + d)); renderLogistica(); }
+/* ===== qual montagem vai primeiro: o gestor escolhe com as setas ===== */
+function rotChaveParada(p){ return p.extra ? 'pa:' + p.id : [p.ev.id, p.fase, p.i].join('|'); }
+function rotOrdenar(D, vid, paradas){
+  const ord = (CONFIG.rotOrdem || {})[D + '|' + vid];
+  if(!ord || !ord.length || paradas.length < 2) return;
+  const pos = {}; ord.forEach((k,n)=>pos[k] = n);
+  paradas.sort((a,b)=>{
+    const pa = pos[rotChaveParada(a)], pb = pos[rotChaveParada(b)];
+    if(pa != null && pb != null) return pa - pb;
+    if(pa != null) return -1;
+    if(pb != null) return 1;
+    return String(a.sai||'99').localeCompare(String(b.sai||'99'));
+  });
+}
+function rotMover(D, vid, chave, delta){
+  const r = roteirosDoDia(D).find(x=>x.v.id === vid); if(!r) return;
+  const ks = r.paradas.map(rotChaveParada);
+  const i = ks.indexOf(chave), j = i + delta;
+  if(i < 0 || j < 0 || j >= ks.length) return;
+  const t = ks[i]; ks[i] = ks[j]; ks[j] = t;
+  CONFIG.rotOrdem = CONFIG.rotOrdem || {};
+  CONFIG.rotOrdem[D + '|' + vid] = ks;
+  salvar(); renderLogistica(); renderTV();
+}
 function rotCamHora(evId, i, val, fase){
   const ev = eventos.find(e=>e.id===evId); if(!ev) return;
   if(val && !/^\d{1,2}:\d{2}/.test(val)) return;
@@ -9576,6 +9756,41 @@ function rotCamHora(evId, i, val, fase){
   else  { ev.veiculos  = [...frotaDo(ev)];        ev.escala  = nova; }
   marcarPlanoSujo(); limparSecCache(); salvar(); renderQuadro(); renderLogistica();
   toast(val ? '🧭 Saída desta parada marcada para ' + val + ' — a ordem do roteiro segue as horas.' : '🧭 Hora apagada — volta para a sugestão da Central.');
+}
+/* ===== ✔ quem já confirmou a escala (hoje e amanhã) ===== */
+function htmlConfirma(){
+  const blocos = [];
+  let pend = 0, tot = 0;
+  [HOJE, somaDiaISO(HOJE, 1)].forEach(D=>{
+    (((opsDoDia(D) || {}).ops) || []).filter(o=>!o.fora && !o.ev.manutPai).forEach(o=>{
+      if(blocos.some(b=>b.o.ev.id === o.ev.id)) return;   /* evento com os 2 dias: entra uma vez */
+      const eq = o.ev.equipe;
+      const itens = [];
+      if(eq && eq !== EQUIPE_TERC && !o.ev.semLider){
+        const vz = VISTOS[o.ev.id + ':' + slugVisto(eq)];
+        itens.push({rot:'👑 ' + eq, ok: !!vz, hh: vz ? vz.hhmm : '', b:'<button class="mini" title="Mandar a escala no WhatsApp do líder (vai com o link de confirmar)" onclick="enviarWhats(\''+o.ev.id+'\')">📲 cobrar</button>'});
+      }
+      o.viagens.filter(x=>!x.jaLocal && x.motorista).forEach(x=>{
+        const fz = x.fase || o.fase;
+        const l = LOCS[[o.ev.id, fz, D, x.i].join('|')];
+        itens.push({rot:'🧑‍✈️ ' + x.motorista, ok: !!l, hh: l ? 'abriu o link' : '', b:'<button class="mini" title="Mandar a logística + link no WhatsApp do motorista" onclick="zapViagem(\''+o.ev.id+'\',\''+fz+'\','+x.i+')">📲 cobrar</button>'});
+      });
+      if(!itens.length) return;
+      tot += itens.length; pend += itens.filter(z=>!z.ok).length;
+      blocos.push({D, o, itens});
+    });
+  });
+  if(!blocos.length) return '';
+  const corpo = blocos.map(b=>
+    '<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px dashed var(--line)">'+
+      '<b style="font-size:12.5px;min-width:200px;cursor:pointer" onclick="verEvento(\''+b.o.ev.id+'\')">'+(b.o.fase==='desm'?'📤 ':'🔨 ')+_lgEsc(nomeTV(b.o.ev.nome))+' <small style="color:var(--muted);font-weight:500">'+fmtD(b.D).slice(0,5)+'</small></b>'+
+      b.itens.map(z=>'<span style="display:inline-flex;gap:6px;align-items:center;border:1px solid '+(z.ok?'#0f8a4d':'#e8c08a')+';background:'+(z.ok?'#eef9f1':'#fffaf0')+';border-radius:9px;padding:3px 9px;font-size:12.5px;font-weight:700;color:'+(z.ok?'#0f8a4d':'#a86412')+'">'+
+        (z.ok ? '✔ ' : '⏳ ')+_lgEsc(z.rot)+(z.ok && z.hh ? ' <small style="font-weight:500">'+_lgEsc(z.hh)+'</small>' : '')+(z.ok ? '' : ' '+z.b)+'</span>').join('')+
+    '</div>').join('');
+  return '<details class="lgbox"'+(pend ? ' open' : '')+'><summary><h3 style="display:inline">✔ Confirmação da escala</h3> '+
+    (pend ? '<b style="color:#a86412">· '+pend+' ainda não confirmaram</b>' : '<b style="color:#0f8a4d">· todo mundo confirmou</b>')+
+    ' <small style="color:var(--muted)">— hoje e amanhã · o líder confirma pelo link da escala, o motorista confirma abrindo o link da viagem</small></summary>'+
+    '<div style="margin-top:6px">'+corpo+'</div></details>';
 }
 function htmlRoteiros(){
   const D = somaDiaISO(HOJE, LG_ROT_D);
@@ -9588,14 +9803,18 @@ function htmlRoteiros(){
     '<button class="mini" onclick="rotCamNav(1)" title="Dia seguinte" '+(LG_ROT_D>=30?'disabled':'')+'>▶</button>'+
     (LG_ROT_D ? '<button class="mini" style="font-weight:700" onclick="LG_ROT_D=0;renderLogistica()">hoje</button>' : '')+
     '<button class="mini" style="font-weight:800;color:#5b3fa8;border-color:#cdbcf2" title="Mandar um caminhão a um lugar que não tem card — pegar peça, retirada, entrega" onclick="abrirParadaAvulsa(null,\''+D+'\')">➕ Parada avulsa</button>'+
-    '<small style="color:var(--muted)">a ordem das paradas é a ordem das horas de saída — troque a hora para trocar a ordem</small></div>';
+    '<small style="color:var(--muted)">use as setas ◀ ▶ para escolher qual vai primeiro — sem mexer, vale a ordem das horas de saída</small></div>';
   const linha = r => {
     const varias = r.paradas.length > 1;
+    const setasOrd = (p, k) => '<span style="display:inline-flex;gap:2px">'+
+      (k > 0 ? '<button class="mini" style="padding:2px 6px;font-weight:800" title="Este vai antes" onclick="rotMover(\''+D+'\',\''+r.v.id+'\',\''+rotChaveParada(p)+'\',-1)">◀</button>' : '')+
+      (k < r.paradas.length-1 ? '<button class="mini" style="padding:2px 6px;font-weight:800" title="Este vai depois" onclick="rotMover(\''+D+'\',\''+r.v.id+'\',\''+rotChaveParada(p)+'\',1)">▶</button>' : '')+
+      '</span>';
     const mots = [...new Set(r.paradas.map(p=>p.motorista).filter(Boolean))];
     const paradas = r.paradas.map((p,k)=>{
       if(p.extra){
         return '<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;background:#f6f1ff;border:1px solid #cdbcf2;border-radius:9px;padding:5px 9px">'+
-          (varias ? '<b style="color:#6b4bb5">'+(k+1)+'º</b>' : '')+
+          (varias ? '<b style="color:#6b4bb5">'+(k+1)+'º</b>'+setasOrd(p, k) : '')+
           '<b style="color:#5b3fa8">📦 '+_lgEsc(p.titulo)+'</b>'+
           (p.ev ? '<a href="#" onclick="event.preventDefault();verEvento(\''+p.ev.id+'\')" style="font-size:11.5px;font-weight:700;color:#1c4fa0" title="Parada ligada a este evento">🔗 '+(p.evFase==='desm'?'📤':'🔨')+' '+_lgEsc(p.ev.nome.length>26 ? p.ev.nome.slice(0,25)+'…' : p.ev.nome)+'</a>' : '')+
           (p.local ? '<small style="color:var(--muted)">📍 '+_lgEsc(p.local)+'</small>' : '')+
@@ -9608,7 +9827,7 @@ function htmlRoteiros(){
       }
       const ic = p.manut ? '🔧' : (p.fase==='desm' ? '📤' : '🔨');
       return '<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:9px;padding:5px 9px">'+
-        (varias ? '<b style="color:#a86412">'+(k+1)+'º</b>' : '')+
+        (varias ? '<b style="color:#a86412">'+(k+1)+'º</b>'+setasOrd(p, k) : '')+
         '<a href="#" onclick="event.preventDefault();verEvento(\''+p.ev.id+'\')" style="font-weight:700;color:var(--ink2)">'+ic+' '+_lgEsc(p.ev.nome.length>34 ? p.ev.nome.slice(0,33)+'…' : p.ev.nome)+'</a>'+
         (p.jaLocal
           ? '<small style="color:var(--muted)">já no local · volta</small>'
@@ -9838,6 +10057,82 @@ function mandarZapEquipe(eq){
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
 let ZAP_DIA = null;
+/* ===== 📣 resumo do dia: a programação inteira numa mensagem só ===== */
+function textoResumoDia(D){
+  const L = [];
+  L.push('*📣 PROGRAMAÇÃO — ' + rotDia(D) + '*');
+  const ops = ((opsDoDia(D) || {}).ops || []).filter(o=>!o.fora);
+  ops.forEach(o=>{
+    L.push('');
+    L.push((o.ev.manutPai ? '🔧 ' : (o.fase==='desm' ? '📤 ' : '🔨 ')) + '*' + o.ev.nome + '*' + (o.tot > 1 ? ' (dia ' + o.n + ' de ' + o.tot + ')' : ''));
+    const lugar = [o.ev.local, o.ev.cidade].filter(z=>z && z!=='—').join(' — ');
+    if(lugar) L.push('📍 ' + lugar + ((+o.ev.km) ? ' · ' + o.ev.km + ' km' : ''));
+    if(o.hora) L.push('⏰ No local às ' + o.hora);
+    const eq = o.ev.equipe;
+    if(eq === EQUIPE_TERC) L.push('👷 Equipe terceirizada' + (o.ev.tercEmpresa ? ' — ' + o.ev.tercEmpresa : ''));
+    else if(eq || (o.ev.montOp && o.ev.montOp.length)){
+      const nomes = (o.fase==='desm' ? timeDesmOp(o.ev, eq) : montadoresOp(o.ev, eq)).filter(nm=>!folgaDe(nm, D));
+      L.push('👷 ' + (eq ? '*' + eq + '*' + (nomes.length ? ': ' : '') : '') + nomes.join(', '));
+    }
+    else L.push('👷 Equipe: *A DEFINIR*');
+    const pr = (o.ev.produtor && o.ev.produtor !== SEM_PRODUTOR) ? o.ev.produtor : null;   /* produtor só quando foi decidido */
+    if(pr) L.push('🎬 ' + pr);
+    if(o.ev.semCaminhao) L.push('🚫 Sem caminhão — só a equipe');
+    else if(!frotaDecidida(o.ev, o.fase)) L.push('🚚 Caminhão: *A DEFINIR*');
+    else o.viagens.forEach(x=>{
+      const fz = x.fase || o.fase;
+      if(x.jaLocal){ L.push('🚚 ' + x.v.tipo + ' ' + x.v.placa + ' — já está no local (faz a volta)'); return; }
+      let hs = null; try{ hs = horariosSaida(o.ev, fz, D); }catch(e){}
+      const sai = x.hSai || (hs && hs.saida) || '';
+      const cg = cargaViagem(o.ev, fz, x.i);
+      L.push('🚚 ' + x.v.tipo + ' ' + x.v.placa + ' — ' + (x.motorista ? '*' + String(x.motorista).toUpperCase() + '*' : '⚠ SEM MOTORISTA') + (sai ? ' · sai ' + sai : '') + (cg ? ' · 📦 ' + cg : ''));
+    });
+  });
+  const multi = roteirosDoDia(D).filter(r=>r.paradas.length > 1);
+  if(multi.length){
+    L.push('');
+    L.push('🧭 *Caminhões com mais de uma parada:*');
+    multi.forEach(r=>{
+      L.push('🚚 *' + r.v.tipo + ' ' + r.v.placa + '*: ' + r.paradas.map((p,k)=>(k+1) + 'º ' +
+        (p.extra ? '📦 ' + p.titulo : (p.manut ? '🔧 ' : p.fase==='desm' ? '📤 ' : '🔨 ') + nomeTV(p.ev.nome)) + (p.sai ? ' (' + p.sai + ')' : '')).join(' → '));
+    });
+  }
+  paradasAvulsas(D).forEach(p=>{
+    const v = veicParada(p.v); if(!v) return;
+    if(multi.some(r=>r.v.id === v.id)) return;   /* já saiu no roteiro acima */
+    L.push('');
+    L.push('📦 *Parada avulsa:* ' + v.tipo + ' ' + v.placa + ' — ' + p.titulo + (p.local ? ' · 📍 ' + p.local : '') + (p.hora ? ' · às ' + p.hora : ''));
+  });
+  if(!ops.length) L.push('', 'Nenhuma montagem ou desmontagem programada para este dia.');
+  return L.join('\n');
+}
+function abrirResumoDia(delta){
+  const d2 = +delta || 0;
+  const D = somaDiaISO(HOJE, d2);
+  const txt = textoResumoDia(D);
+  lgModal('📣 Resumo do dia', 'pronto para mandar no grupo', 
+    '<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">'+
+      [[0,'Hoje'],[1,'Amanhã'],[2,'Depois de amanhã']].map(z=>'<button class="mini" '+(z[0]===d2?'style="font-weight:800;background:#1c4fa0;color:#fff;border-color:#1c4fa0"':'')+' onclick="abrirResumoDia('+z[0]+')">'+z[1]+'</button>').join('')+
+      '<button class="mini" style="font-weight:800;background:#25d366;border-color:#25d366;color:#fff" onclick="zapResumoDia()">📲 Mandar no WhatsApp</button>'+
+      '<button class="mini" onclick="copiarResumoDia()">⧉ Copiar</button>'+
+    '</div>'+
+    '<textarea id="rd-txt" style="width:100%;height:360px;border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.55 Consolas,monospace;box-sizing:border-box"></textarea>');
+  const t = document.getElementById('rd-txt'); if(t) t.value = txt;
+}
+function zapResumoDia(){ const t = document.getElementById('rd-txt'); if(t) window.open('https://wa.me/?text=' + encodeURIComponent(t.value), '_blank'); }
+function copiarResumoDia(){ const t = document.getElementById('rd-txt'); if(t && navigator.clipboard) navigator.clipboard.writeText(t.value).then(()=>toast('Resumo copiado — é só colar no grupo.')); }
+/* fim de tarde: lembra uma vez por dia de mandar o resumo de amanhã */
+function avisoResumo(){
+  try{
+    if(document.hidden) return;
+    const tv = document.getElementById('tv'); if(tv && !tv.classList.contains('hide')) return;   /* a TV do galpão não precisa do aviso */
+    const ag = new Date(); if(ag.getHours() < 16 || (ag.getHours() === 16 && ag.getMinutes() < 30)) return;
+    if(localStorage.getItem('cpl:resAviso') === HOJE) return;
+    localStorage.setItem('cpl:resAviso', HOJE);
+    toast('📣 Fim de tarde: quer montar o resumo de amanhã para mandar no grupo?', 'Abrir resumo', ()=>abrirResumoDia(1));
+  }catch(e){}
+}
+try{ if(typeof window !== 'undefined' && !window.__modoMotorista && !window.__modoRecebi) setTimeout(()=>{ avisoResumo(); setInterval(avisoResumo, 10*60*1000); }, 90000); }catch(e){}
 function abrirZapMotoristas(D){
   ZAP_DIA = D || ZAP_DIA || somaDiaISO(HOJE, 1);
   const por = viagensDosMotoristas(ZAP_DIA);
@@ -10217,18 +10512,28 @@ function temLogTV(){ const d = tvLogDados(); return !!(d.saem.length || d.parado
 function tvLogHtml(){
   const esc = _lgEsc;
   const {saem, parados, carregar, cavs} = tvLogDados();
+  /* caminhão com 2+ paradas hoje: cada viagem mostra 1ª PARADA, 2ª PARADA... na ordem escolhida */
+  const ordDia = {};
+  try{ roteirosDoDia(HOJE).forEach(r2=>{ if(r2.paradas.length < 2) return;
+    r2.paradas.forEach((p,k)=>{ ordDia[p.extra ? 'pa:'+p.id : [p.ev.id, p.fase, p.i].join('|')] = k + 1; }); }); }catch(e){}
+  const seloOrd = r => { const n = ordDia[[r.o.ev.id, r.x.fase || r.o.fase, r.x.i].join('|')];
+    return n ? '<span style="font-size:15px;font-weight:800;background:#f0a93c;color:#1b2750;border-radius:8px;padding:3px 10px;letter-spacing:.5px">'+n+'ª PARADA</span>' : ''; };
   const stViagem = r => {
     const l = LOCS[r.key];
     if(l && Date.now() - (l.t||0) < 8*3600*1000){
-      if(l.saiu) return '<b style="color:#ffc46b">🔙 SAIU DO LOCAL '+l.saiu+' · voltando</b>';
+      if(l.saiu) return '<b style="color:#ffc46b">🔙 SAIU DO LOCAL '+l.saiu+' · voltando'+(l.eta ? ' · chega ≈'+l.eta : '')+'</b>';
       if(l.chegou) return '<b style="color:#4cd98a">✅ NO LOCAL desde '+l.chegou+'</b>';
-      return '<b style="color:#6fb3ff">📡 EM VIAGEM'+(l.vel!=null?' · '+l.vel+' km/h':'')+'</b>';
+      try{ const dest = evGeo(r.o.ev); if(dest && l.lat != null) atualizarETA(r.key, l, dest).catch(()=>{}); }catch(e){}
+      const e2 = ETA[r.key];
+      return '<b style="color:#6fb3ff">📡 EM VIAGEM'+(l.vel!=null?' · '+l.vel+' km/h':'')+(l.fkm!=null?' · faltam '+l.fkm+' km':'')+
+        (e2 ? ' · chega ≈'+e2.hora : (l.eta ? ' · chega ≈'+l.eta : ''))+'</b>';
     }
     return '';   /* sem GPS: só o horário de saída já diz tudo */
   };
   const cartao = (c) => '<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 18px;margin-bottom:10px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">'+c+'</div>';
   const sec = (t, corpo) => corpo ? '<div style="margin-bottom:18px"><div style="font-size:15px;font-weight:800;letter-spacing:.8px;color:#9fb0dd;margin-bottom:8px">'+t+'</div>'+corpo+'</div>' : '';
   const bSaem = saem.map(r=>cartao(
+    seloOrd(r)+
     '<b style="font-size:21px;min-width:210px">🚚 '+esc(r.x.v.tipo+' '+r.x.v.placa)+
       (function(){ try{ if(!ehCarreta(r.x.v)) return ''; const c = cavaloObj(cavaloDe(r.o.ev, r.o.fase, r.x.v.id)); return c ? ' <span style="font-size:16px;color:#9fb0dd">🚛 '+esc(c.placa)+'</span>' : ''; }catch(e){ return ''; } })()+'</b>'+
     (function(){ const cg = cargaViagem(r.o.ev, r.x.fase || r.o.fase, r.x.i); return cg ? '<span style="font-size:17px;color:#d9c8ff">📦 '+esc(cg)+'</span>' : ''; })()+
@@ -15286,6 +15591,8 @@ function mensagemEscala(ev){
     if(pn2) L.push('🎬 *Produtor:* ' + pn2 + (pTel2 ? ' — ' + pTel2 : ''));
     if(ev.respNome || ev.respTel) L.push('📞 Contato do cliente: ' + [ev.respNome, ev.respTel].filter(Boolean).join(' — '));
   }
+  const lr = (eq && eq !== EQUIPE_TERC) ? linkRecebi(ev, eq) : null;
+  if(lr){ L.push(''); L.push('✅ *Recebeu a escala?* Toque aqui para confirmar:'); L.push(lr); }
   return L.join('\n');
 }
 function enviarWhats(id){
@@ -16289,6 +16596,71 @@ function renderTabs(ativa){
   document.getElementById('tabs').innerHTML = VIEWS.map(v=>
     '<button class="tab '+(v[0]===ativa?'on':'')+'" onclick="irPara(\''+v[0]+'\')">'+v[1]+'</button>').join('');
 }
+/* ===== 🔎 busca única: evento, placa, montador, motorista, produtor, cidade ===== */
+function bgEventosDoVeiculo(vid){
+  return eventos.filter(e=>{
+    if(e.esp) return false;
+    const fim = dia(fimDesm(e)) || dia(e.mont) || '';
+    if(fim < HOJE) return false;
+    try{ return (frotaDo(e)||[]).includes(vid) || (temFrotaDesm(e) && (frotaDo(e,'desm')||[]).includes(vid)); }catch(er){ return false; }
+  }).sort((a,b)=>String(a.mont||'').localeCompare(String(b.mont||'')));
+}
+function bgEventosDaPessoa(nome){
+  return eventos.filter(e=>{
+    if(e.esp) return false;
+    const fim = dia(fimDesm(e)) || dia(e.mont) || '';
+    if(fim < HOJE) return false;
+    try{
+      if((e.equipe || plano(e).equipe) === nome) return true;
+      if(produtorDo(e) === nome) return true;
+      if(pessoasOp(e, e.equipe || plano(e).equipe).includes(nome)) return true;
+      return escalaDo(e).some(x=>x.motorista === nome) || (temFrotaDesm(e) && escalaDo(e,'desm').some(x=>x.motorista === nome));
+    }catch(er){ return false; }
+  }).sort((a,b)=>String(a.mont||'').localeCompare(String(b.mont||'')));
+}
+function bgBusca(q){
+  const drop = document.getElementById('bg-drop'); if(!drop) return;
+  const n = semAcentoSimples(String(q||'').trim());
+  if(n.length < 2){ drop.style.display = 'none'; return; }
+  const bate = v => v != null && semAcentoSimples(String(v)).includes(n);
+  const linhas = [];
+  const linhaEv = (e, seta) => '<div class="bg-it" onmousedown="bgAbrirEv(\''+e.id+'\')">'+
+    '<span>'+(seta ? '↳' : (e.esp ? '🗂' : (e.manutPai ? '🔧' : '📋')))+'</span><b>'+_lgEsc(e.nome)+'</b>'+
+    '<small>'+[e.mont ? fmtD(e.mont).slice(0,5) : '', (e.cidade && e.cidade!=='—') ? e.cidade : '', e.esp || ''].filter(Boolean).map(_lgEsc).join(' · ')+'</small></div>';
+  /* eventos */
+  const evs = eventos.filter(e=>bate(e.nome) || bate(e.cidade) || bate(e.local) || bate(e.os) || bate(e.pipefyId) || bate(e.produtor))
+    .sort((a,b)=>{
+      const da = dia(a.mont)||'0000-00-00', db2 = dia(b.mont)||'0000-00-00';
+      const fa = (dia(fimDesm(a))||da) >= HOJE ? 0 : 1, fb = (dia(fimDesm(b))||db2) >= HOJE ? 0 : 1;
+      return fa - fb || (fa ? db2.localeCompare(da) : da.localeCompare(db2));
+    }).slice(0, 7);
+  if(evs.length){ linhas.push('<div class="bg-tit">EVENTOS</div>'); evs.forEach(e=>linhas.push(linhaEv(e))); }
+  /* caminhões e cavalos */
+  const vs = veiculos.filter(v=>bate(v.tipo + ' ' + v.placa)).slice(0, 2);
+  vs.forEach(v=>{
+    linhas.push('<div class="bg-tit">🚚 '+_lgEsc(v.tipo+' '+v.placa)+' — PRÓXIMOS EVENTOS</div>');
+    const le = bgEventosDoVeiculo(v.id).slice(0, 4);
+    if(le.length) le.forEach(e=>linhas.push(linhaEv(e, true)));
+    else linhas.push('<div class="bg-it"><small>livre nos próximos dias</small></div>');
+  });
+  /* pessoas */
+  const pess = [];
+  try{ todosMontadores().forEach(m=>pess.push({nome:m.nome, pap: m.lider ? 'líder · equipe '+m.equipe : (m.equipe==='piloto' ? 'montador piloto' : 'montador · '+m.equipe)})); }catch(e){}
+  motoristas.forEach(m=>{ if(!pess.some(p=>p.nome===m.nome)) pess.push({nome:m.nome, pap:'motorista'}); });
+  produtores.forEach(p=>{ if(!pess.some(z=>z.nome===p.nome)) pess.push({nome:p.nome, pap:'produtor'}); });
+  pess.filter(p=>bate(p.nome)).slice(0, 2).forEach(p=>{
+    linhas.push('<div class="bg-tit">👤 '+_lgEsc(p.nome)+' <span style="font-weight:500">('+_lgEsc(p.pap)+')</span> — PRÓXIMOS EVENTOS</div>');
+    const le = bgEventosDaPessoa(p.nome).slice(0, 4);
+    if(le.length) le.forEach(e=>linhas.push(linhaEv(e, true)));
+    else linhas.push('<div class="bg-it"><small>sem evento marcado nos próximos dias</small></div>');
+  });
+  drop.innerHTML = linhas.length ? linhas.join('') : '<div class="bg-it"><small>nada encontrado com "'+_lgEsc(q)+'"</small></div>';
+  drop.style.display = 'block';
+}
+function bgFechar(){ const d = document.getElementById('bg-drop'); if(d) d.style.display = 'none'; }
+function bgAbrirEv(id){ bgFechar(); const i = document.getElementById('busca-global'); if(i) i.blur(); verEvento(id); }
+function bgPrimeiro(){ const d = document.getElementById('bg-drop'); const p = d && d.querySelector('.bg-it[onmousedown]'); if(p) p.dispatchEvent(new Event('mousedown')); }
+document.addEventListener('click', e=>{ const bx = document.getElementById('bg-box'); if(bx && !bx.contains(e.target)) bgFechar(); });
 function irPara(v){
   VIEWS.forEach(x=>document.getElementById('v-'+x[0]).classList.toggle('hide', x[0]!==v));
   renderTabs(v); if(v!=='quadro') renderCadastros();
@@ -17718,6 +18090,7 @@ async function salvar(){
       await migrarDoAntigoSeVazio();
       await nuvemCarregar();
       if(window.__modoMotorista){ marcarSync(true); paginaMotorista(); return; }
+      if(window.__modoRecebi){ marcarSync(true); paginaRecebi(); return; }
       dedupeEventos();
       /* primeira vez com a nuvem vazia: sobe o que já existe neste aparelho */
       if(!eventos.length && locais.length){
@@ -17763,6 +18136,7 @@ async function salvar(){
   }
   /* celular do motorista: mostra a tela dele mesmo se a nuvem falhou (em vez da Central inteira) */
   if(typeof window !== 'undefined' && window.__modoMotorista){ try{ paginaMotorista(); }catch(e){} return; }
+  if(typeof window !== 'undefined' && window.__modoRecebi){ try{ paginaRecebi(); }catch(e){} return; }
   equipes.forEach(e=>{ if(!e.membros) e.membros = MEMBROS_PADRAO[e.nome] ? [...MEMBROS_PADRAO[e.nome]] : []; if(e.membros.length) e.montadores = e.membros.length; if(e.carro===undefined) e.carro = CARROS_PADRAO[e.nome] || ''; });
   /* dado antigo: o "contato do cliente" podia ser o nome OU o telefone */
   eventos.forEach(e=>{
