@@ -234,6 +234,8 @@ body.escuro .base-lin span{background:#3a2e17;color:#f0cf8f}
   #quadro,#quadro-jc{grid-template-columns:1fr}
   .daycol{border-left:none!important;padding:0!important}
 }
+/* ---------- modo consulta: some o que cria e importa ---------- */
+body.so-ver .btn-orange,body.so-ver .mais-wrap,body.so-ver #pend-topo{display:none!important}
 /* ---------- busca única no topo ---------- */
 #busca-global{width:210px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;font:inherit;font-size:13px;background:#fff}
 #busca-global:focus{outline:none;border-color:#1c4fa0;width:280px}
@@ -664,9 +666,11 @@ details.lgbox[open] summary h3::before{content:'▾ '}
           <button onclick="abrirPuxarCard()">📥 Puxar card do Pipefy<small>pelo número do card — de qualquer fase</small></button>
           <button onclick="abrirLote()">📥 Importar planilha / XML<small>só acrescenta eventos novos</small></button>
           <button onclick="exportarBackup()">💾 Backup<small>baixa o quadro inteiro num arquivo</small></button>
+          <button onclick="abrirCofre()">🗄 Cofre — 30 dias<small>a Central guarda uma cópia por dia; volte como estava</small></button>
+          <button onclick="copiarLinkConsulta()">👁 Link de consulta<small>só visualização — pra produtor e escritório</small></button>
         </div>
       </div>
-    <button class="btn-orange" onclick="abrirNovo()">+ Novo evento</button></div>
+    <span id="pend-topo"></span><button class="btn-orange" onclick="abrirNovo()">+ Novo evento</button></div>
     <div class="bar" id="barra-filtros" style="display:none;background:#f6f8fc;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px">
       <select class="pill" id="filtro-fase" style="padding:9px 14px" onchange="faseFiltro=this.value;renderQuadro()"></select>
       <select class="pill" id="filtro-op" style="padding:9px 14px" onchange="opFiltro=this.value;renderQuadro()">
@@ -1658,6 +1662,8 @@ const Store = (() => {
 /* link do motorista: a mesma Central abre só a tela de compartilhar a localização */
 if(typeof location !== 'undefined' && /^#motorista=/.test(location.hash || '')) window.__modoMotorista = true;
 if(typeof location !== 'undefined' && /^#recebi=/.test(location.hash || '')) window.__modoRecebi = true;
+if(typeof location !== 'undefined' && /^#consulta/.test(location.hash || '')) window.__soConsulta = true;
+try{ if(window.__soConsulta) document.addEventListener('DOMContentLoaded', ()=>document.body.classList.add('so-ver')); }catch(e){}
 const NUVEM = {
   url: 'https://isnczssssikqjukpecsf.supabase.co',
   key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlzbmN6c3Nzc2lrcWp1a3BlY3NmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEzNzQ0NDYsImV4cCI6MjEwNjk1MDQ0Nn0.k4VNcRSlP6rrhw22zgDnWbZkZw-eaTjt2iZccsC703E'
@@ -1876,7 +1882,7 @@ async function nuvemCarregar(){
   if(!sb) return false;
   const [ev, cf] = await Promise.all([
     sb.from('plan_eventos').select('id,dados'),
-    sb.from('plan_config').select('chave,dados').not('chave', 'like', 'loc:%').not('chave', 'like', 'msg:%').not('chave', 'like', 'anexo:%').not('chave', 'like', 'check:%').not('chave', 'like', 'foto:%')
+    sb.from('plan_config').select('chave,dados').not('chave', 'like', 'loc:%').not('chave', 'like', 'msg:%').not('chave', 'like', 'anexo:%').not('chave', 'like', 'check:%').not('chave', 'like', 'foto:%').not('chave', 'like', 'bkp:%')
   ]);
   if(ev.error || cf.error) throw (ev.error || cf.error);
   if(ev.data) {
@@ -2101,6 +2107,7 @@ function nuvemEscutar(){
       if(p.new && String(p.new.chave||'').startsWith('visto:')){ VISTOS[p.new.chave.slice(6)] = p.new.dados; try{ if(!document.getElementById('v-logistica').classList.contains('hide')) renderLogistica(); }catch(e){} return; }
       if((p.new && String(p.new.chave||'').startsWith('anexo:')) || (p.old && String(p.old.chave||'').startsWith('anexo:'))) return;   /* anexos do cronograma: só quem abre o cronograma baixa */
       if((p.new && String(p.new.chave||'').startsWith('foto:')) || (p.old && String(p.old.chave||'').startsWith('foto:'))) return;     /* fotos da carga: só quem abre a galeria baixa */
+      if((p.new && String(p.new.chave||'').startsWith('bkp:')) || (p.old && String(p.old.chave||'').startsWith('bkp:'))) return;       /* cofre: cópia diária, ninguém precisa baixar */
       if((p.new && String(p.new.chave||'').startsWith('check:')) || (p.old && String(p.old.chave||'').startsWith('check:'))) return;   /* checklists do caminhão: lidos só quando alguém abre */
       const d = p.new && p.new.dados; if(!d) return;
       if(cadSujo()) return;
@@ -2130,7 +2137,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '08/12 12:20';
+const VERSAO = '08/12 15:10';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -8478,6 +8485,7 @@ function renderFases(){
 
 let climaUltimoLote = 0, pendBotaoT = 0;
 function renderQuadro(){
+  try{ const pt = document.getElementById('pend-topo'); if(pt) pt.innerHTML = pillPendencias(); }catch(e){}
   limparSecCache();
   try{ setTimeout(atualizarBtnRisco, 0); setTimeout(atualizarBtnJornada, 0); }catch(e){}
   if(Date.now() - pendBotaoT > 20000){ pendBotaoT = Date.now(); setTimeout(()=>{ try{ atualizarBotaoPend(); }catch(e){} }, 300); }
@@ -9054,7 +9062,7 @@ function retornosCaminhoes(){
     let hs = null; try{ hs = horariosSaida(o.ev, o.fase, D); }catch(e){}
     let volta = '';
     if(hs){ const ch = minDe(hs.chegada), vi = minViagem(o.ev); if(ch != null && vi != null) volta = hm(ch + (o.fase === 'desm' ? Math.max(cfgSaida().descarga, 240) : cfgSaida().descarga) + vi); }
-    out.push({o, x, D, key: [o.ev.id, o.fase, D, x.i].join('|'), saida: hs ? (x.hSai || hs.saida) : '', volta});
+    out.push({o, x, D, key: [o.ev.id, o.fase, D, x.i].join('|'), saida: x.hSai || (hs && hs.saida) || '', volta});
   }));
   return out.sort((a,b)=>String(a.saida).localeCompare(String(b.saida)));
 }
@@ -9251,6 +9259,7 @@ function renderLogistica(){
       '<div style="position:relative;flex:1;min-width:170px;max-width:330px"><input id="lg-busca" placeholder="🔍 evento, placa ou motorista" oninput="lgBusca(this.value)" autocomplete="off" style="width:100%;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px"><div id="lg-busca-res" style="display:none;position:absolute;top:39px;left:0;right:0;z-index:60;border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 10px 26px rgba(20,30,60,.18)"></div></div>'+
       '<button class="pill" style="background:#0f8a4d;color:#fff;border-color:#0f8a4d" onclick="abrirZapMotoristas(somaDiaISO(HOJE,1))">📲 WhatsApp: motoristas e equipes</button>'+
       '<button class="pill" style="background:#a86412;color:#fff;border-color:#a86412" title="A programação de amanhã inteira numa mensagem só, pronta para o grupo" onclick="abrirResumoDia(1)">📣 Resumo de amanhã</button>'+
+      pillPendencias()+
       (LG_UNDO.length ? '<button class="pill" title="'+_lgEsc(LG_UNDO[LG_UNDO.length-1].rotulo)+' (Ctrl+Z)" onclick="lgDesfazer()">↩ Desfazer ('+LG_UNDO.length+')</button>' : '')+
       (vista==='semana' ? '<button class="pill" onclick="logMover(-7)">‹ semana</button><button class="pill" onclick="logMover(-1)">‹</button><button class="pill" onclick="logMover(0)">Hoje</button><button class="pill" onclick="logMover(1)">›</button><button class="pill" onclick="logMover(7)">semana ›</button>' : '')+
     '</div>'+
@@ -9288,6 +9297,19 @@ function hamin(t){
   return m < 1 ? 'agora' : m < 60 ? 'há ' + m + ' min' : 'há ' + Math.floor(m/60) + 'h' + String(m%60).padStart(2,'0');
 }
 function statusVivo(ev, x, D, l){
+  if(!l || l.status === 'abriu'){
+    let atr = 0;
+    try{
+      let hs = null; try{ hs = horariosSaida(ev, x.fase || 'mont', D); }catch(e2){}
+      const saiDia = x.dia || (hs && hs.diaSaida) || D;
+      const sai = x.hora || (hs && hs.saida) || '';
+      if(sai && saiDia <= HOJE){
+        const d = (saiDia < HOJE ? 24*60 : 0) + new Date().getHours()*60 + new Date().getMinutes() - _minHM(sai);
+        if(d >= 15) atr = d;
+      }
+    }catch(e2){}
+    if(atr) return {cor:'#c0392b', txt:'🔴 ATRASADO há ' + durTxt(atr) + ' — não tocou em INICIAR VIAGEM'};
+  }
   if(!l) return {cor:'#7a839e', txt:'⚪ ainda não abriu o link'};
   const hh = new Date(l.t||0).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   if(l.status === 'galpao') return {cor:'#1c4fa0', txt:'🏠 voltou para o galpão' + (l.voltou ? ' às ' + l.voltou : '')};
@@ -10057,10 +10079,48 @@ function mandarZapEquipe(eq){
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
 let ZAP_DIA = null;
+/* ===== ⚠ o que ainda está A DEFINIR num dia ===== */
+function pendenciasDia(D){
+  const out = [];
+  (((opsDoDia(D) || {}).ops) || []).filter(o=>!o.fora).forEach(o=>{
+    const ev = o.ev, fase = o.fase;
+    if(ev.esp) return;
+    const add = oq => out.push({ev, D, fase, oq});
+    if(!ev.equipe && !(ev.montOp && ev.montOp.length)) add('👷 Equipe');
+    if(!ev.semCaminhao){
+      if(!frotaDecidida(ev, fase)) add('🚚 Caminhão');
+      else o.viagens.filter(x=>!x.jaLocal).forEach(x=>{
+        if(!x.motorista) add('🧑‍✈️ Motorista do ' + x.v.tipo + ' ' + x.v.placa);
+        let hs = null; try{ hs = horariosSaida(ev, x.fase || fase, D); }catch(e){}
+        if(!x.hora && !(hs && hs.saida)) add('⏰ Horário de saída do ' + x.v.tipo + ' ' + x.v.placa);
+      });
+    }
+  });
+  return out;
+}
+function pillPendencias(){
+  try{
+    const pH = pendenciasDia(HOJE).length, pA = pendenciasDia(somaDiaISO(HOJE, 1)).length;
+    if(!pH && !pA) return '';
+    return '<button class="pill" style="background:#fff3df;border-color:#e8a94c;color:#8a5a16;font-weight:800" title="O que ainda está A DEFINIR — toque para resolver um por um" onclick="abrirPendencias()">⚠ A definir: '+
+      [pH ? 'hoje ' + pH : '', pA ? 'amanhã ' + pA : ''].filter(Boolean).join(' · ')+'</button>';
+  }catch(e){ return ''; }
+}
+function abrirPendencias(){
+  const bloco = (D, rot) => {
+    const L = pendenciasDia(D);
+    return '<div style="font-weight:800;font-size:13px;color:var(--ink2);margin:10px 0 4px">'+rot+' — '+(L.length ? L.length + ' pendência(s)' : 'tudo decidido ✔')+'</div>'+
+      L.map(p=>'<div style="display:flex;gap:10px;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer" onclick="fechar(\'ov-lg\');verEvento(\''+p.ev.id+'\')">'+
+        '<b style="color:#a86412">'+p.oq+'</b><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(p.fase==='desm'?'📤 ':'🔨 ')+_lgEsc(p.ev.nome)+'</span>'+
+        '<button class="mini">abrir</button></div>').join('');
+  };
+  lgModal('⚠ Ainda falta decidir', 'toque numa linha para abrir o card', bloco(HOJE, '📅 HOJE — ' + rotDia(HOJE)) + bloco(somaDiaISO(HOJE,1), '📅 AMANHÃ — ' + rotDia(somaDiaISO(HOJE,1))));
+}
 /* ===== 📣 resumo do dia: a programação inteira numa mensagem só ===== */
 function textoResumoDia(D){
   const L = [];
   L.push('*📣 PROGRAMAÇÃO — ' + rotDia(D) + '*');
+  try{ const pd = pendenciasDia(D); if(pd.length){ L.push(''); L.push('⚠ *Falta decidir:* ' + pd.map(p=>p.oq.replace(/^\S+ /,'') + ' de ' + nomeTV(p.ev.nome)).join(' · ')); } }catch(e){}
   const ops = ((opsDoDia(D) || {}).ops || []).filter(o=>!o.fora);
   ops.forEach(o=>{
     L.push('');
@@ -10133,6 +10193,78 @@ function avisoResumo(){
   }catch(e){}
 }
 try{ if(typeof window !== 'undefined' && !window.__modoMotorista && !window.__modoRecebi) setTimeout(()=>{ avisoResumo(); setInterval(avisoResumo, 10*60*1000); }, 90000); }catch(e){}
+/* ===== 🗄 cofre: uma cópia por dia, 30 dias, restauração em dois cliques ===== */
+async function cofreGuardar(forcar){
+  try{
+    if(!sb || !nuvemOk) return;
+    if(typeof window !== 'undefined' && (window.__modoMotorista || window.__modoRecebi || window.__soConsulta)) return;
+    if(!forcar){ try{ if(localStorage.getItem('cpl:bkp') === HOJE) return; }catch(e){} }
+    if(!forcar){
+      const r0 = await sb.from('plan_config').select('chave').eq('chave', 'bkp:' + HOJE).limit(1);
+      if(!r0.error && r0.data && r0.data.length){ try{ localStorage.setItem('cpl:bkp', HOJE); }catch(e){} return; }
+    }
+    const quando = new Date().toISOString();
+    const d = JSON.parse(JSON.stringify({quando, eventos, produtores, equipes, motoristas, veiculos, catalogo, config: CONFIG}));
+    const r = await sb.from('plan_config').upsert({chave:'bkp:' + HOJE, dados: d, atualizado_em: quando});
+    if(r.error) throw r.error;
+    try{ localStorage.setItem('cpl:bkp', HOJE); }catch(e){}
+    try{ await sb.from('plan_config').delete().like('chave', 'bkp:%').lt('chave', 'bkp:' + somaDiaISO(HOJE, -30)); }catch(e){}
+    if(forcar) toast('🗄 Cópia de agora guardada no cofre.');
+  }catch(e){ if(forcar) toast('⚠ Não consegui guardar no cofre: ' + (e.message || e)); }
+}
+try{ if(typeof window !== 'undefined' && !window.__modoMotorista && !window.__modoRecebi && !window.__soConsulta) setTimeout(()=>{ cofreGuardar(); }, 45000); }catch(e){}
+async function abrirCofre(){
+  lgModal('🗄 Cofre — últimos 30 dias', 'uma cópia do quadro por dia, guardada sozinha na nuvem',
+    '<div style="display:flex;gap:8px;margin-bottom:10px"><button class="mini" style="font-weight:800" onclick="cofreGuardar(true)">💾 Guardar uma cópia de AGORA</button></div>'+
+    '<div id="cof-lista"><div class="alert">Buscando as cópias…</div></div>');
+  const box = document.getElementById('cof-lista'); if(!box) return;
+  if(!sb || !nuvemOk){ box.innerHTML = '<div class="alert">O cofre fica na nuvem — sem internet agora.</div>'; return; }
+  try{
+    const r = await sb.from('plan_config').select('chave,atualizado_em').like('chave', 'bkp:%').order('chave', {ascending:false}).limit(35);
+    if(r.error) throw r.error;
+    const L = (r.data || []);
+    if(!L.length){ box.innerHTML = '<div class="alert">Ainda não tem cópia guardada. A primeira é feita sozinha ao abrir a Central (ou toque em "Guardar uma cópia de AGORA").</div>'; return; }
+    box.innerHTML = L.map(z=>{
+      const d2 = z.chave.slice(4);
+      const hh = String(z.atualizado_em||'').slice(11,16);
+      return '<div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">'+
+        '<b style="flex:1">'+(d2===HOJE ? '📍 HOJE — ' : '')+fmtD(d2)+' <small style="color:var(--muted);font-weight:500">('+rotDia(d2)+(hh?' · guardada '+hh+' UTC':'')+')</small></b>'+
+        (d2===HOJE ? '<span class="tag" style="color:#0f8a4d">é a de agora</span>' : '<button class="mini" style="border-color:#b0483c;color:#b0483c;font-weight:800" onclick="cofreRestaurar(\''+z.chave+'\')">↩ Voltar para este dia</button>')+
+      '</div>'; }).join('')+
+      '<div class="alert" style="margin-top:8px">Ao voltar: o quadro, os cadastros e as regras ficam como estavam naquele dia. O que foi criado depois vai para a 🗑 Lixeira (dá pra trazer de volta um a um).</div>';
+  }catch(e){ box.innerHTML = '<div class="alert red">Não consegui ler o cofre: '+_lgEsc(e.message||e)+'</div>'; }
+}
+async function cofreRestaurar(chave){
+  const d2 = fmtD(chave.slice(4));
+  if(!confirm('Voltar o quadro INTEIRO como estava em ' + d2 + '?')) return;
+  if(!confirm('Confirma mesmo?\n\n• O que foi criado depois vai para a Lixeira.\n• As alterações feitas depois desse dia se perdem.\n\nIsso vale para todo mundo, em todos os aparelhos.')) return;
+  try{
+    const r = await sb.from('plan_config').select('dados').eq('chave', chave).limit(1);
+    if(r.error) throw r.error;
+    const d = (r.data && r.data[0] && r.data[0].dados) || null;
+    if(!d || !Array.isArray(d.eventos)) throw new Error('cópia vazia ou estragada');
+    const ids = new Set(d.eventos.map(e=>e.id));
+    const sobrando = eventos.filter(e=>!ids.has(e.id));
+    const troca = (arr, novo)=>{ if(Array.isArray(novo) && Array.isArray(arr)){ arr.length = 0; novo.forEach(x=>arr.push(x)); } };
+    troca(eventos, d.eventos); troca(produtores, d.produtores); troca(equipes, d.equipes);
+    troca(motoristas, d.motoristas); troca(veiculos, d.veiculos); troca(catalogo, d.catalogo);
+    if(d.config){ Object.keys(CONFIG).forEach(k=>{ delete CONFIG[k]; }); Object.assign(CONFIG, JSON.parse(JSON.stringify(d.config))); }
+    CONFIG.excluidos = [...(CONFIG.excluidos || []), ...sobrando.map(ev=>({os: osDigitos(ev) || null, nome: nomeBase(ev.nome) || null, rot: ev.nome, q: HOJE, t: Date.now(), quem:'cofre', copia: JSON.parse(JSON.stringify(ev))}))].slice(-300);
+    try{ marcarPlanoSujo(); limparSecCache(); }catch(e){}
+    await salvar();
+    try{ atualizarTelas(); }catch(e){}
+    fechar('ov-lg');
+    toast('↩ Pronto: o quadro voltou como estava em ' + d2 + '.' + (sobrando.length ? ' ' + sobrando.length + ' evento(s) criados depois foram para a 🗑 Lixeira.' : ''));
+  }catch(e){ toast('⚠ Não consegui restaurar: ' + (e.message || e)); }
+}
+function copiarLinkConsulta(){
+  const b = baseCentral();
+  if(!b) return toast('⚠ Abra a Central pelo site (não pelo arquivo) para gerar o link.');
+  const u = b + '#consulta';
+  const ok2 = ()=>toast('👁 Link de consulta copiado — quem abrir só visualiza, nada é gravado.');
+  if(navigator.clipboard) navigator.clipboard.writeText(u).then(ok2).catch(()=>prompt('Copie o link de consulta:', u));
+  else prompt('Copie o link de consulta:', u);
+}
 function abrirZapMotoristas(D){
   ZAP_DIA = D || ZAP_DIA || somaDiaISO(HOJE, 1);
   const por = viagensDosMotoristas(ZAP_DIA);
@@ -10473,7 +10605,7 @@ function saemHoje(){
     let ate = null;
     try{ ate = o.fase === 'desm' ? ficaAteD(o.ev, x.v.id) : ficaAte(o.ev, x.v.id); }catch(e){}
     try{ if(o.fase !== 'desm') ficaVLista(o.ev, x.v.id).forEach(y=>{ if(y.de === (x.dia || dia(o.ev.mont))) ate = y.ate; }); }catch(e){}
-    out.push({o, x, D, key: [o.ev.id, o.fase, D, x.i].join('|'), saida: hs ? (x.hSai || hs.saida) : '',
+    out.push({o, x, D, key: [o.ev.id, o.fase, D, x.i].join('|'), saida: x.hSai || (hs && hs.saida) || '',
       fica: (o.ev.permanece || (ate && ate >= D)) ? (ate || null) : null, permanece: !!o.ev.permanece});
   }));
   return out.sort((a,b)=>String(a.saida).localeCompare(String(b.saida)));
@@ -10520,6 +10652,14 @@ function tvLogHtml(){
     return n ? '<span style="font-size:15px;font-weight:800;background:#f0a93c;color:#1b2750;border-radius:8px;padding:3px 10px;letter-spacing:.5px">'+n+'ª PARADA</span>' : ''; };
   const stViagem = r => {
     const l = LOCS[r.key];
+    /* passou do horário e ninguém tocou em INICIAR VIAGEM */
+    if(!l || l.status === 'abriu'){
+      const m = _minHM(r.saida) != null ? _minHM(r.saida) : _minHM(r.x && r.x.hora);
+      if(m != null){
+        const d = new Date().getHours()*60 + new Date().getMinutes() - m;
+        if(d >= 15) return '<b style="color:#ff5f52">🔴 ATRASADO há ' + durTxt(d) + ' — não iniciou a viagem</b>';
+      }
+    }
     if(l && Date.now() - (l.t||0) < 8*3600*1000){
       if(l.saiu) return '<b style="color:#ffc46b">🔙 SAIU DO LOCAL '+l.saiu+' · voltando'+(l.eta ? ' · chega ≈'+l.eta : '')+'</b>';
       if(l.chegou) return '<b style="color:#4cd98a">✅ NO LOCAL desde '+l.chegou+'</b>';
@@ -10607,6 +10747,8 @@ function logisticaCard(ev, motM){
   return L;
 }
 function cardEvento(ev, soSetorJC, papel){
+  const soVer = typeof window !== 'undefined' && !!window.__soConsulta;
+  if(soVer) soSetorJC = true;   /* modo consulta: card limpo, só informação */
   const s = situacao(ev), a = s.a;
   const eq = ev.equipe || a.equipe;
   const esc = escalaDo(ev);
@@ -10627,20 +10769,23 @@ function cardEvento(ev, soSetorJC, papel){
   else if(s.tipo==='sugestao') botoes = '<button class="primary" onclick="aceitar(\''+ev.id+'\')">Aceitar sugestão</button><button onclick="verEvento(\''+ev.id+'\')">Ver</button>';
   else botoes = '<button onclick="reabrir(\''+ev.id+'\')">Reabrir</button><button onclick="verEvento(\''+ev.id+'\')">Ver</button>';
   botoes += '<button title="Excluir evento" aria-label="Excluir evento" style="flex:0 0 44px;color:var(--red)" onclick="excluirEvento(\''+ev.id+'\')">✕</button>';
+  if(soVer) botoes = '<button onclick="verEvento(\''+ev.id+'\')">Ver</button>';
 
   return '<article class="ev" onmouseenter="prevEv(event,\''+ev.id+'\')" onmouseleave="prevFim()">'+
     '<div class="stripe" style="background:'+s.cor+'"></div>'+
     '<div class="body">'+
-      '<div class="evtop"><label title="Selecionar para ações em lote"><input type="checkbox" '+(SELEC.has(ev.id)?'checked':'')+' onchange="toggleSel(\''+ev.id+'\',this.checked)"> selecionar</label>'+
-        '<button class="'+(ev.fixado?'on':'')+'" title="'+(ev.fixado?'Tirar do topo':'Fixar no topo do quadro')+'" onclick="toggleFixar(\''+ev.id+'\')">📌</button></div>'+
+      (soVer ? '' : '<div class="evtop"><label title="Selecionar para ações em lote"><input type="checkbox" '+(SELEC.has(ev.id)?'checked':'')+' onchange="toggleSel(\''+ev.id+'\',this.checked)"> selecionar</label>'+
+        '<button class="'+(ev.fixado?'on':'')+'" title="'+(ev.fixado?'Tirar do topo':'Fixar no topo do quadro')+'" onclick="toggleFixar(\''+ev.id+'\')">📌</button></div>')+
       '<h3>'+tagVisto(ev)+ev.nome+'</h3>'+
-      '<div class="meta"><select class="prodsel'+(ev.produtor?'':' sug')+'" title="'+(ev.produtor?'Trocar produtor':'Sugestão da IA — escolha para confirmar')+'" onchange="setProdutor(\''+ev.id+'\',this.value)">'+
+      '<div class="meta">'+(soVer
+        ? '<b style="color:var(--ink2)">'+(ev.produtor ? (ev.produtor===SEM_PRODUTOR ? 'Sem produtor' : '🎬 '+String(ev.produtor).replace(/</g,'&lt;')) : '🎬 A definir')+'</b>'
+        : '<select class="prodsel'+(ev.produtor?'':' sug')+'" title="'+(ev.produtor?'Trocar produtor':'Sugestão da IA — escolha para confirmar')+'" onchange="setProdutor(\''+ev.id+'\',this.value)">'+
         (ev.produtor ? '' : '<option value="" selected>A definir'+(prodSug ? ' — IA sugere: '+prodSug : '')+'</option>')+
         [...new Set([...produtores.map(p=>p.nome), ...(ev.produtor && ev.produtor!==SEM_PRODUTOR ? [ev.produtor] : [])])]
           .map(p=>'<option '+(p===ev.produtor?'selected':'')+'>'+p+'</option>').join('')+
         (ev.produtor ? '<option value="">↺ A definir (tirar a escolha)</option>' : '')+
         '<option '+(ev.produtor===SEM_PRODUTOR?'selected':'')+'>'+SEM_PRODUTOR+'</option>'+
-        '</select>'+' · '+ev.cidade+((+ev.km||0) ? ' · '+ev.km+' km' : '')+'</div>'+
+        '</select>')+' · '+ev.cidade+((+ev.km||0) ? ' · '+ev.km+' km' : '')+'</div>'+
       '<div class="dates">'+
         ((ev.antes||[]).length ? '<div class="dchip" style="background:#eaf1fc" title="'+String(ev.antes.map(s=>s.oque).join(' · ')).replace(/"/g,'&quot;')+'"><i>🔧 ANTES</i><b>'+(function(){ const ds = diasAntes(ev); return ds.length===1 ? fmtD(ds[0]).slice(0,5) : fmtD(ds[0]).slice(0,5)+' a '+fmtD(ds[ds.length-1]).slice(0,5); })()+'</b></div><span class="arrow">→</span>' : '')+
         (ev.manutPai
@@ -10829,8 +10974,10 @@ function verEventoCompleto(id){
       '<div class="fgrid">'+
       (eq!==EQUIPE_TERC ? blocoAntes(ev) : '')+
       '<label class="f"><i>Equipe (montagem e desmontagem)</i><select onchange="setCampo(\''+ev.id+'\',\'equipe\',this.value)">'+
-        equipes.map(e=>'<option '+(e.nome===eq?'selected':'')+'>'+e.nome+'</option>').join('')+
-        '<option '+(eq===EQUIPE_TERC?'selected':'')+'>'+EQUIPE_TERC+'</option></select></label>'+
+        '<option value=""'+(ev.equipe ? '' : ' selected')+'>A definir'+(!ev.equipe && eq ? ' — IA sugere: '+(eq===EQUIPE_TERC?'terceirizada':eq) : '')+'</option>'+
+        equipes.map(e=>'<option '+(e.nome===ev.equipe?'selected':'')+'>'+e.nome+'</option>').join('')+
+        '<option '+(ev.equipe===EQUIPE_TERC?'selected':'')+'>'+EQUIPE_TERC+'</option>'+
+        (ev.equipe ? '<option value="">↺ A definir (tirar a escolha)</option>' : '')+'</select></label>'+
       '<div style="grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px">🕐 <b>Horário dos montadores</b> (saída do galpão — vazio = junto com o caminhão)'+
         (function(){ const hs = ev.hSaida || {}; const cpo = (k, rot) => '<span style="display:inline-flex;gap:4px;align-items:center;white-space:nowrap">' + rot + ' <input type="time" value="' + (hs[k]||'') + '" style="border:1px solid ' + (hs[k] ? '#1c4fa0' : 'var(--line)') + ';border-radius:6px;padding:3px 6px;font-size:11px' + (hs[k] ? ';color:#1c4fa0;font-weight:700' : '') + '" onchange="setSaidaManual(\''+ev.id+'\',\'' + k + '\',this.value)"></span>';
           return cpo('montEq','🔨 montagem') + (ev.desm ? ' ' + cpo('desmEq','📤 desmontagem') : ''); })()+
@@ -10886,7 +11033,9 @@ function verEventoCompleto(id){
       '</div>'+
     '</div></div>'+
 
-    '<div class="sec" id="sec-caminhoes"><h4>'+dotSec(ev,'caminhoes')+' 🚚 CAMINHÕES</h4>'+
+    '<div class="sec" id="sec-caminhoes"><h4>'+dotSec(ev,'caminhoes')+' 🚚 CAMINHÕES'+
+      ((ev.veiculos && ev.veiculos.length) ? ' <button class="mini" style="margin-left:8px;text-transform:none;letter-spacing:0" title="Tira a escolha dos caminhões da montagem — o card e a TV voltam a mostrar A DEFINIR" onclick="quickCaminhao(\''+ev.id+'\',\'__limpar\');verEvento(\''+ev.id+'\')">↺ A definir (tirar a escolha)</button>' : '')+
+      '</h4>'+
       '<label style="display:flex;gap:7px;align-items:center;font-size:13px;cursor:pointer;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px;'+(ev.semCaminhao?'border-color:#1c4fa0;color:#1c4fa0;font-weight:700':'')+'" title="Serviço que vai só com os montadores — a Central para de cobrar caminhão e não reserva nenhum">'+
         '<input type="checkbox" '+(ev.semCaminhao?'checked':'')+' onchange="setSemCaminhao(\''+ev.id+'\',this.checked)">🚫 Sem caminhão — vai só a equipe</label>'+
       blocoParadasEv(ev)+
@@ -15517,9 +15666,13 @@ function msgViagemMotorista(ev, fase, x){
   try{ const w = linkMapa(ev); if(w) L.push('🗺 Rota no Google Maps: ' + w); }catch(e){}
   L.push('');
   const eq = ev.equipe || plano(ev).equipe;
-  const time = fase === 'desm' ? timeDesmOp(ev, eq) : montadoresOp(ev, eq);
-  L.push('👷 *Equipe no local — ' + (eq || 'a definir') + ':* ' + (time.length ? time.join(', ') : 'a definir'));
-  const pn = produtorDo(ev), pTel = pn ? (produtores.find(z=>z.nome===pn)||{}).tel : null;
+  if(!ev.equipe && !(ev.montOp && ev.montOp.length)) L.push('👷 *Equipe no local:* A DEFINIR');
+  else {
+    const time = fase === 'desm' ? timeDesmOp(ev, eq) : montadoresOp(ev, eq);
+    L.push('👷 *Equipe no local — ' + (eq || 'a definir') + ':* ' + (time.length ? time.join(', ') : 'a definir'));
+  }
+  const pn = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null;   /* produtor só quando decidido */
+  const pTel = pn ? (produtores.find(z=>z.nome===pn)||{}).tel : null;
   if(pn) L.push('🎬 *Produtor:* ' + pn + (pTel ? ' — ' + pTel : ''));
   const vP = avisoVoltaPonte(ev, fase); if(vP) L.push(vP);
   /* caminhão com mais de uma parada no dia: a sequência completa vai na mensagem */
@@ -15582,19 +15735,25 @@ function mensagemEscala(ev){
     const res = resumoDias(diasDe(ev, m));
     return res ? m + ' (' + res + ')' : m;
   };
-  if(temTimeDesm(ev)){
+  if(!ev.equipe && !(ev.montOp && ev.montOp.length)){
+    L.push('👷 *Equipe:* A DEFINIR');
+  } else if(temTimeDesm(ev)){
     L.push('👷 *Montagem — equipe ' + eq + '*' + (liderFolga(ev, eq) ? ' _(líder de folga)_' : '') + ': ' + montadoresOp(ev, eq).map(comDias).join(', '));
     L.push('👷 *Desmontagem:* ' + timeDesmOp(ev, eq).map(comDias).join(', '));
   } else {
     L.push('👷 *Equipe ' + eq + '*' + (liderFolga(ev, eq) ? ' _(líder de folga)_' : '') + (time.length ? ': ' + time.map(comDias).join(', ') : ''));
   }
   if((ev.folgas||[]).filter(f=>f!==eq).length) L.push('💤 De folga: ' + ev.folgas.filter(f=>f!==eq).join(', '));
-  const frTxt = descViagensFase(ev,'mont');
-  const frDTxt = temFrotaDesm(ev) ? descViagensFase(ev,'desm') : null;
-  if(frTxt.length) L.push('🚚 ' + (frDTxt?'Montagem: ':'') + frTxt.join(' · '));
-  if(frDTxt && frDTxt.length) L.push('🚚 Desmontagem: ' + frDTxt.join(' · '));
-  if(mot.length) L.push('🧑‍✈️ Motorista: ' + mot.join(', '));
-  const pn2 = produtorDo(ev), pTel2 = pn2 ? (produtores.find(z=>z.nome===pn2)||{}).tel : null;
+  if(ev.semCaminhao) L.push('🚫 Sem caminhão — só a equipe');
+  else if(!frotaDecidida(ev, 'mont')) L.push('🚚 Caminhão: A DEFINIR');
+  else {
+    const frTxt = descViagensFase(ev,'mont');
+    const frDTxt = temFrotaDesm(ev) ? descViagensFase(ev,'desm') : null;
+    if(frTxt.length) L.push('🚚 ' + (frDTxt?'Montagem: ':'') + frTxt.join(' · '));
+    if(frDTxt && frDTxt.length) L.push('🚚 Desmontagem: ' + frDTxt.join(' · '));
+    if(mot.length) L.push('🧑‍✈️ Motorista: ' + mot.join(', '));
+  }
+  const pn2 = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null, pTel2 = pn2 ? (produtores.find(z=>z.nome===pn2)||{}).tel : null;
   if(pn2 || ev.respNome || ev.respTel){
     L.push('');
     if(pn2) L.push('🎬 *Produtor:* ' + pn2 + (pTel2 ? ' — ' + pTel2 : ''));
@@ -16122,23 +16281,30 @@ function calItensDoDia(d){
     const fase = dm.includes(d) ? 'M' : (dd.includes(d) ? 'D' : null);
     if(!fase) return;
     const cor = eq===EQUIPE_TERC ? '#8b95a7' : corEquipe(eq);
+    const eqAD = !ev.equipe && !(ev.montOp && ev.montOp.length);   /* equipe sem escolha = A definir em todo lugar */
     if(calModo==='equipes'){
-      out.push({ev, fase, cor, rot: eq});
+      out.push(eqAD ? {ev, fase, cor:'#9aa3b8', rot:'A definir'} : {ev, fase, cor, rot: eq});
     } else if(calModo==='montadores'){
-      montadoresOp(ev, eq).forEach(m => out.push({ev, fase, cor, rot: m}));
-      if(eq===EQUIPE_TERC && !montadoresOp(ev, eq).length) out.push({ev, fase, cor, rot: 'Terceirizada'});
+      if(eqAD) out.push({ev, fase, cor:'#9aa3b8', rot:'A definir'});
+      else {
+        montadoresOp(ev, eq).forEach(m => out.push({ev, fase, cor, rot: m}));
+        if(eq===EQUIPE_TERC && !montadoresOp(ev, eq).length) out.push({ev, fase, cor, rot: 'Terceirizada'});
+      }
     } else if(calModo==='produtores'){
-      const p = produtorDo(ev);
-      if(p && p!==SEM_PRODUTOR) out.push({ev, fase, cor:'#8e44ad', rot: p + (ev.produtor?'':' (sug.)')});
+      if(!ev.produtor) out.push({ev, fase, cor:'#9aa3b8', rot:'A definir'});
+      else if(ev.produtor !== SEM_PRODUTOR) out.push({ev, fase, cor:'#8e44ad', rot: ev.produtor});
     } else if(calModo==='veiculos'){
       const e2 = equipes.find(x=>x.nome===eq);
-      if(e2 && e2.carro) out.push({ev, fase, cor:'#2f7fe0', rot: ev.nome, placa: e2.carro, tipo:'equipe'});
+      if(e2 && e2.carro && !eqAD) out.push({ev, fase, cor:'#2f7fe0', rot: ev.nome, placa: e2.carro, tipo:'equipe'});
       /* veículos de carregamento seguem a lógica da operação (permanece x equipe) */
       const dv = diasVeiculo(ev);
-      if(dv.includes(d)) frotaDo(ev).forEach(id => {
-        const v = veiculos.find(x=>x.id===id);
-        if(v) out.push({ev, fase, cor:'#17a05e', rot: ev.nome, placa: v.placa, tipo:'carga'});
-      });
+      if(dv.includes(d)){
+        if(!frotaDecidida(ev, 'mont')) out.push({ev, fase, cor:'#9aa3b8', rot: ev.nome, placa:'A definir', tipo:'carga'});
+        else frotaDo(ev).forEach(id => {
+          const v = veiculos.find(x=>x.id===id);
+          if(v) out.push({ev, fase, cor:'#17a05e', rot: ev.nome, placa: v.placa, tipo:'carga'});
+        });
+      }
     }
   });
   return out;
@@ -16602,8 +16768,12 @@ function relatorioCal(){
 
 const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['opmont','🔨 Em Montagem'],['opand','🎪 Em Andamento'],['opdesm','📤 Em Desmontagem'],['veiculos','🚚 Caminhões'],['equipes','👷 Equipes e Motoristas'],['carga','⚖ Carga das Equipes'],['calendario','Calendário'],['produtores','Produtores'],['integracoes','Integrações']];
 function renderTabs(ativa){
-  document.getElementById('tabs').innerHTML = VIEWS.map(v=>
-    '<button class="tab '+(v[0]===ativa?'on':'')+'" onclick="irPara(\''+v[0]+'\')">'+v[1]+'</button>').join('');
+  const vs = (typeof window !== 'undefined' && window.__soConsulta)
+    ? VIEWS.filter(v=>['quadro','logistica','opmont','opand','opdesm','calendario'].includes(v[0]))
+    : VIEWS;
+  document.getElementById('tabs').innerHTML = vs.map(v=>
+    '<button class="tab '+(v[0]===ativa?'on':'')+'" onclick="irPara(\''+v[0]+'\')">'+v[1]+'</button>').join('')+
+    ((typeof window !== 'undefined' && window.__soConsulta) ? '<span style="display:inline-flex;align-items:center;gap:6px;margin-left:8px;background:#eef3fb;border:1px solid #b9cdf2;border-radius:9px;padding:6px 11px;font-size:12px;font-weight:800;color:#1c4fa0">👁 MODO CONSULTA — só visualização</span>' : '');
 }
 /* ===== 🔎 busca única: evento, placa, montador, motorista, produtor, cidade ===== */
 function bgEventosDoVeiculo(vid){
@@ -16671,6 +16841,7 @@ function bgAbrirEv(id){ bgFechar(); const i = document.getElementById('busca-glo
 function bgPrimeiro(){ const d = document.getElementById('bg-drop'); const p = d && d.querySelector('.bg-it[onmousedown]'); if(p) p.dispatchEvent(new Event('mousedown')); }
 document.addEventListener('click', e=>{ const bx = document.getElementById('bg-box'); if(bx && !bx.contains(e.target)) bgFechar(); });
 function irPara(v){
+  if(typeof window !== 'undefined' && window.__soConsulta && !['quadro','logistica','opmont','opand','opdesm','calendario'].includes(v)) v = 'quadro';
   VIEWS.forEach(x=>document.getElementById('v-'+x[0]).classList.toggle('hide', x[0]!==v));
   renderTabs(v); if(v!=='quadro') renderCadastros();
   if(v==='calendario') renderCal();
@@ -18072,6 +18243,10 @@ function registrarHistorico(){
 async function salvar(){
   try{ limparSecCache(); }catch(e){}
   if(typeof window !== 'undefined' && window.__modoMotorista) return;   /* celular do motorista não mexe no planejamento */
+  if(typeof window !== 'undefined' && window.__soConsulta){
+    try{ toast('👁 Modo consulta — aqui nada é gravado. As mudanças somem quando a página atualizar.'); }catch(e){}
+    return;
+  }
   marcarPlanoSujo();
   try{ registrarHistorico(); }catch(e){ /* histórico nunca pode travar a gravação */ }
   await Store.set('cpl:dados', {eventos, produtores, equipes, motoristas, veiculos, catalogo, CONFIG, APRENDA});
