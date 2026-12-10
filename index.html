@@ -2126,7 +2126,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '10/12 14:25';
+const VERSAO = '10/12 15:00';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -17638,9 +17638,68 @@ function textoVozTV(){
   if(!parte.length) return '';
   return 'Aten\u00e7\u00e3o, equipe. ' + parte.join(' ');
 }
-function falarTV(){
+/* ---- o mesmo anúncio da TV da Conferência: busca direto no banco dela (só leitura) ---- */
+const CONF_DB = {
+  url: 'https://cllylcuhpmwnyebmlelf.supabase.co',
+  key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsbHlsY3VocG13bnllYm1sZWxmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3OTA0MTMsImV4cCI6MjEwMzM2NjQxM30.fNnvg23PqzSCgwHzcMw5XdHwYAA6PF3kdffDA9yW4-E'
+};
+async function confRest(q){
+  const r = await fetch(CONF_DB.url + '/rest/v1/' + q, {headers: {apikey: CONF_DB.key, Authorization: 'Bearer ' + CONF_DB.key}});
+  if(!r.ok) throw new Error('conf ' + r.status);
+  return r.json();
+}
+async function vozConfTexto(){
+  const [evs, cgs, confs, cams, dems] = await Promise.all([
+    confRest('eventos?select=id,nome,data,data_desmontagem,data_desmontagem_fim,status'),
+    confRest('carregamentos?select=id,evento_id,sentido,caminhao_id'),
+    confRest('conferencias?select=carregamento_id,tipo,finalizada_em'),
+    confRest('caminhoes?select=id,tipo,placa'),
+    confRest('patio_demanda?select=evento_id,tipo,data,colaboradores').catch(()=>[])
+  ]);
+  const aberto = e => e.status !== 'Finalizado' && e.status !== 'Com divergência';
+  const fimDesm = e => String(e.data_desmontagem_fim || e.data_desmontagem || '').slice(0, 10);
+  const demDe = (id, tipo) => dems.find(d=>d.evento_id === id && d.tipo === tipo) || null;
+  const dataDem = (e, tipo) => { const d = demDe(e.id, tipo); if(d && d.data) return String(d.data).slice(0, 10);
+    return tipo === 'descarregamento' ? fimDesm(e) : String(e.data || '').slice(0, 10); };
+  const temEq = (id, tipo) => { const d = demDe(id, tipo); return !!(d && (d.colaboradores || []).length); };
+  const cgsSaida = id => cgs.filter(c=>c.evento_id === id && c.sentido !== 'retorno');
+  const saiuCg = cg => confs.some(c=>c.carregamento_id === cg.id && c.tipo === 'saida' && c.finalizada_em);
+  const vozCam = cg => { const c = cams.find(x=>x.id === cg.caminhao_id);
+    if(!c) return 'caminhão a definir';
+    const pl = String(c.placa || '').replace(/[^A-Za-z0-9]/g, '').split('').join(' ');
+    return (c.tipo || 'caminhão') + (pl ? ', placa ' + pl : ''); };
+  const vozCg = [], vozDc = [];
+  evs.filter(e=>{ const dc = dataDem(e, 'carregamento');
+    return aberto(e) && dc && dc < HOJE && cgsSaida(e.id).some(cg=>!saiuCg(cg)); })
+    .forEach(e=>vozCg.push('Atrasado: ' + e.nome + '. ' + cgsSaida(e.id).filter(cg=>!saiuCg(cg)).map(vozCam).join('. ') + '.'));
+  [0, 1].forEach(j=>{
+    const dj = somaDiaISO(HOJE, j);
+    evs.filter(e=>aberto(e) && dataDem(e, 'carregamento') === dj).forEach(e=>{
+      const cs = cgsSaida(e.id);
+      vozCg.push((j === 0 ? 'Para hoje: ' : 'Para amanhã: ') + e.nome + '. ' +
+        (cs.length ? cs.filter(cg=>!saiuCg(cg)).map(vozCam).join('. ') : 'sem caminhão escolhido') +
+        (!temEq(e.id, 'carregamento') ? '. Sem equipe escolhida' : '') + '.');
+    });
+  });
+  evs.filter(e=>aberto(e) && e.data_desmontagem && fimDesm(e) < HOJE && !(dataDem(e, 'descarregamento') >= HOJE))
+    .forEach(e=>{ const dias = Math.max(1, Math.floor((Date.now() - new Date(fimDesm(e) + 'T12:00:00').getTime()) / 86400000));
+      vozDc.push(e.nome + ', há ' + dias + ' dia' + (dias > 1 ? 's' : '') + ' sem voltar.'); });
+  [0, 1].forEach(k=>{
+    const dk = somaDiaISO(HOJE, k);
+    evs.filter(e=>aberto(e) && dataDem(e, 'descarregamento') === dk).forEach(e=>
+      vozDc.push((k === 0 ? 'Para hoje: ' : 'Para amanhã: ') + e.nome + (!temEq(e.id, 'descarregamento') ? '. Sem equipe escolhida' : '') + '.'));
+  });
+  const parte = [];
+  if(vozCg.length) parte.push('Carregamentos. ' + vozCg.join(' '));
+  if(vozDc.length) parte.push('Descarregamentos. ' + vozDc.join(' '));
+  return parte.length ? 'Atenção, equipe. ' + parte.join(' ') : '';
+}
+async function falarTV(){
   if(!tvVozOn()) return;
-  const txt = textoVozTV(); if(!txt) return;
+  let txt = '';
+  try{ txt = await vozConfTexto(); }catch(e){}
+  if(!txt) txt = textoVozTV();   /* banco da Conferência fora do ar: fala o que o Planejamento sabe */
+  if(!txt) return;
   /* dentro do rod\u00edzio: quem fala \u00e9 a p\u00e1gina de fora (ela tem permiss\u00e3o de \u00e1udio do toque) */
   try{ if(window.parent !== window){ window.parent.postMessage({plenartTV:'falar', texto: txt}, '*'); return; } }catch(e){}
   try{
@@ -17660,6 +17719,17 @@ function toggleVozTV(){
   else { try{ speechSynthesis.cancel(); }catch(e){} try{ if(window.parent !== window) window.parent.postMessage({plenartTV:'calar'}, '*'); }catch(e){} }
 }
 function pintarBtnVoz(){ const b = document.getElementById('tv-btn-voz'); if(b) b.textContent = tvVozOn() ? '\ud83d\udd0a voz: ligada' : '\ud83d\udd07 voz: desligada'; }
+/* o tv-rodizio pede o anúncio de voz: monta o texto e devolve (quem fala é ele) */
+if(typeof window !== 'undefined') window.addEventListener('message', async e=>{
+  const d = e.data || {};
+  if(d.plenartTV !== 'fala?') return;
+  try{
+    let t = '';
+    try{ t = await vozConfTexto(); }catch(e2){}
+    if(!t) t = textoVozTV();
+    if(t && window.parent !== window) window.parent.postMessage({plenartTV:'falar', texto: t}, '*');
+  }catch(e2){}
+});
 /* o tv-rodizio avisa quando este painel entra na tela: recomeça a volta do zero */
 if(typeof window !== 'undefined') window.addEventListener('message', e=>{
   const d = e.data || {};

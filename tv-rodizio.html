@@ -39,6 +39,8 @@
   <div class="lin" id="l-temp"></div>
   <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">O que mostrar</div>
   <div class="lin" id="l-modo"></div>
+  <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">Anúncio de voz (carregamentos e descarregamentos, de meia em meia hora)</div>
+  <div class="lin" id="l-voz"></div>
   <small>Toque em qualquer lugar da tela para abrir ou fechar este ajuste. A escolha fica gravada nesta TV.</small>
 </div>
 <script>
@@ -56,6 +58,8 @@ try{
 }catch(e){}
 let ultTroca = Date.now();
 const sabeAvisar = {plan: false, conf: false};
+let voz = 'nao'; try{ voz = localStorage.getItem('tvr:voz') || 'nao'; }catch(e){}
+let ultFala = 0;
 
 const fA = document.getElementById('fA'), fB = document.getElementById('fB');
 fA.src = TELAS.plan.url;
@@ -90,6 +94,9 @@ window.addEventListener('message', e=>{
   const d = e.data || {};
   /* anúncio de voz vindo do painel de dentro */
   if(d.plenartTV === 'falar' && d.texto){
+    if(voz !== 'sim') return;
+    if(Date.now() - ultFala < 3*60*1000) return;   /* os dois painéis responderam: fala uma vez só */
+    ultFala = Date.now();
     try{
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(String(d.texto).slice(0, 3000));
@@ -125,7 +132,25 @@ function pintar(){
     TEMPOS.map(t=>'<button class="'+(troca === 'tempo' && t === seg ? 'on' : '')+'" onclick="setSeg('+t+')">'+t+' s</button>').join('');
   document.getElementById('l-modo').innerHTML = [['ambos','🔁 Os dois, revezando'],['plan','📋 Só Planejamento'],['conf','📦 Só Conferência']].map(m=>
     '<button class="'+(m[0] === modo ? 'on' : '')+'" onclick="setModo(\''+m[0]+'\')">'+m[1]+'</button>').join('');
+  document.getElementById('l-voz').innerHTML =
+    '<button class="'+(voz === 'sim' ? 'on' : '')+'" onclick="setVoz(\'sim\')">🔊 Ligada</button>'+
+    '<button class="'+(voz !== 'sim' ? 'on' : '')+'" onclick="setVoz(\'nao\')">🔇 Desligada</button>';
 }
+function setVoz(v){
+  voz = v; try{ localStorage.setItem('tvr:voz', v); }catch(e){}
+  pintar();
+  if(v === 'sim'){ ultFala = 0; pedirFala(); }
+  else{ try{ speechSynthesis.cancel(); }catch(e){} }
+}
+/* pede o anúncio pro Planejamento; se ele não responder em 20 s, pede pra Conferência */
+function pedirFala(){
+  if(voz !== 'sim') return;
+  const antes = ultFala;
+  try{ fA.contentWindow.postMessage({plenartTV:'fala?'}, '*'); }catch(e){}
+  setTimeout(()=>{ if(ultFala === antes){ try{ fB.contentWindow.postMessage({plenartTV:'fala?'}, '*'); }catch(e){} } }, 20000);
+}
+setInterval(pedirFala, 30*60*1000);
+setTimeout(pedirFala, 30000);
 function setSeg(t){ seg = t; resto = t; troca = 'tempo'; try{ localStorage.setItem('tvr:seg', t); localStorage.setItem('tvr:troca', 'tempo'); }catch(e){} ultTroca = Date.now(); pintar(); }
 function setVolta(){ troca = 'volta'; try{ localStorage.setItem('tvr:troca', 'volta'); }catch(e){} ultTroca = Date.now(); pintar(); }
 function setModo(m){ modo = m; try{ localStorage.setItem('tvr:modo', m); }catch(e){} aplicar(); }
