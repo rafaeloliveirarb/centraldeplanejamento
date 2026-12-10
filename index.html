@@ -2115,7 +2115,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '10/12 11:35';
+const VERSAO = '10/12 11:45';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -13189,7 +13189,7 @@ function ocorrRecentes(dias){
 function escolherVeiculo(evId, val, fase){
   if(!val) return;
   if(val === '__frete') return abrirFreteForm(evId, fase);
-  if(String(val).startsWith('cav:')) return addCavaloComCarreta(evId, String(val).slice(4), fase);
+  if(String(val).startsWith('cav:')) return perguntarCavalo(evId, String(val).slice(4), fase);
   addVeiculo(evId, val, fase);
 }
 function carretaParaCavalo(ev, fase, cid){
@@ -13201,6 +13201,22 @@ function carretaParaCavalo(ev, fase, cid){
     const cands = veiculos.filter(v=>ehCarreta(v) && !v.manut).sort((a,b)=>(+b.vol||0) - (+a.vol||0));
     return cands.find(v=>!(uso[v.id]||[]).length && !atual.includes(v.id)) || cands.find(v=>!atual.includes(v.id)) || cands[0] || null;
   }catch(e){ return null; }
+}
+/* cavalo escolhido: ele puxa carreta ou vai sozinho? quem decide é você */
+function perguntarCavalo(evId, cid, fase){
+  const ev = eventos.find(e=>e.id===evId); const c = cavaloObj(cid);
+  if(!ev || !c) return;
+  const sug = carretaParaCavalo(ev, fase, cid);
+  lgModal('🚛 Cavalo ' + _lgEsc(c.placa), 'como ele vai nesta ' + (fase==='desm' ? 'desmontagem' : 'montagem') + '?',
+    '<div style="display:grid;gap:10px">'+
+      (sug ? '<button class="mini" style="padding:14px;font-size:14px;font-weight:800;text-align:left" onclick="fechar(\'ov-lg\');addCavaloComCarreta(\''+evId+'\',\''+cid+'\',\''+fase+'\')">🔗 Puxando uma carreta<br><small style="font-weight:500;color:var(--muted)">entra a sugestão '+_lgEsc(sug.tipo+' '+sug.placa)+' com o cavalo preso nela — dá pra trocar depois</small></button>' : '')+
+      '<button class="mini" style="padding:14px;font-size:14px;font-weight:800;text-align:left" onclick="fechar(\'ov-lg\');cavSoloDoEvento(\''+evId+'\',\''+cid+'\',\''+fase+'\')">🚛 Sozinho, sem carreta<br><small style="font-weight:500;color:var(--muted)">buscar carreta que ficou, puxar prancha, apoio — vira uma parada ligada ao evento</small></button>'+
+    '</div>');
+}
+function cavSoloDoEvento(evId, cid, fase){
+  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
+  abrirParadaAvulsa('cav:' + cid, dia(fase==='desm' ? ev.desm : ev.mont) || HOJE, null, {id: ev.id, fase: fase || 'mont'});
+  setTimeout(()=>{ try{ const t = document.getElementById('pa-tit'); if(t && !t.value){ t.value = 'Apoio no evento (sem carreta)'; t.select(); } }catch(e){} }, 60);
 }
 function addCavaloComCarreta(evId, cid, fase){
   const ev = eventos.find(e=>e.id===evId); if(!ev) return;
