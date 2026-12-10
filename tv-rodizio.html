@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV do Galpão · Rodízio</title>
+<style>
+  :root{color-scheme:dark}
+  html,body{margin:0;height:100%;background:#0f1733;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .9s ease;pointer-events:none}
+  iframe.on{opacity:1}
+  #pega{position:fixed;inset:0;z-index:40}
+  /* barrinha de progresso embaixo */
+  #prog{position:fixed;left:0;bottom:0;height:5px;background:#f0851e;width:0%;z-index:50;transition:width .5s linear}
+  #selo{position:fixed;right:14px;bottom:12px;z-index:50;background:rgba(15,23,51,.85);border:1px solid #2c3a6e;color:#cdd8f5;
+        font-size:13px;font-weight:700;border-radius:9px;padding:6px 12px;letter-spacing:.3px}
+  /* painel de ajustes (toque/clique na tela) */
+  #cfg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100;background:#16234b;border:1px solid #2c3a6e;
+       border-radius:16px;padding:22px 26px;color:#fff;display:none;min-width:320px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  #cfg.on{display:block}
+  #cfg h2{margin:0 0 14px;font-size:19px}
+  #cfg .lin{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  #cfg button{border:1px solid #2c3a6e;background:#1b2750;color:#cdd8f5;border-radius:10px;padding:10px 16px;font-size:15px;font-weight:700;cursor:pointer}
+  #cfg button.on{background:#f0851e;border-color:#f0851e;color:#fff}
+  #cfg small{color:#8f9cc4;display:block;margin-top:4px;font-size:12.5px}
+</style>
+</head>
+<body>
+<iframe id="fA" src=""></iframe>
+<iframe id="fB" src=""></iframe>
+<div id="pega"></div>
+<div id="prog"></div>
+<div id="selo">…</div>
+<div id="cfg">
+  <h2>📺 TV do galpão — rodízio</h2>
+  <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">Tempo em cada tela</div>
+  <div class="lin" id="l-temp"></div>
+  <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">O que mostrar</div>
+  <div class="lin" id="l-modo"></div>
+  <small>Toque em qualquer lugar da tela para abrir ou fechar este ajuste. A escolha fica gravada nesta TV.</small>
+</div>
+<script>
+/* ===== os dois painéis ===== */
+const TELAS = {
+  plan: {nome: '📋 Planejamento', url: 'https://centraldeplanejamento.vercel.app/#tv'},
+  conf: {nome: '📦 Conferência',  url: 'https://conferenciagtp1.vercel.app/tv.html'}
+};
+const TEMPOS = [20, 30, 45, 60, 90];
+let seg = 45, modo = 'ambos';            /* ambos | plan | conf */
+try{
+  seg  = +(localStorage.getItem('tvr:seg')  || 45) || 45;
+  modo =   localStorage.getItem('tvr:modo') || 'ambos';
+}catch(e){}
+
+const fA = document.getElementById('fA'), fB = document.getElementById('fB');
+fA.src = TELAS.plan.url;
+fB.src = TELAS.conf.url;
+
+let atual = 'plan', resto = seg, timer = null;
+function mostrar(q){
+  atual = q;
+  fA.classList.toggle('on', q === 'plan');
+  fB.classList.toggle('on', q === 'conf');
+  document.getElementById('selo').textContent = TELAS[q].nome + (modo === 'ambos' ? '  ·  depois: ' + TELAS[q === 'plan' ? 'conf' : 'plan'].nome : '');
+}
+function tique(){
+  if(modo !== 'ambos'){ document.getElementById('prog').style.width = '0%'; return; }
+  resto--;
+  document.getElementById('prog').style.width = Math.max(0, 100 - (resto / seg) * 100) + '%';
+  if(resto <= 0){ resto = seg; mostrar(atual === 'plan' ? 'conf' : 'plan'); }
+}
+function aplicar(){
+  if(modo === 'plan') mostrar('plan');
+  else if(modo === 'conf') mostrar('conf');
+  else { resto = seg; mostrar(atual); }
+  pintar();
+}
+if(timer) clearInterval(timer);
+timer = setInterval(tique, 1000);
+
+/* ===== ajustes ===== */
+function pintar(){
+  document.getElementById('l-temp').innerHTML = TEMPOS.map(t=>
+    '<button class="'+(t === seg ? 'on' : '')+'" onclick="setSeg('+t+')">'+t+' s</button>').join('');
+  document.getElementById('l-modo').innerHTML = [['ambos','🔁 Os dois, revezando'],['plan','📋 Só Planejamento'],['conf','📦 Só Conferência']].map(m=>
+    '<button class="'+(m[0] === modo ? 'on' : '')+'" onclick="setModo(\''+m[0]+'\')">'+m[1]+'</button>').join('');
+}
+function setSeg(t){ seg = t; resto = t; try{ localStorage.setItem('tvr:seg', t); }catch(e){} pintar(); }
+function setModo(m){ modo = m; try{ localStorage.setItem('tvr:modo', m); }catch(e){} aplicar(); }
+document.getElementById('pega').addEventListener('click', ()=>document.getElementById('cfg').classList.toggle('on'));
+/* de madrugada, recarrega os painéis uma vez por dia (TV ligada direto não acumula memória) */
+setInterval(()=>{ const h = new Date(); if(h.getHours() === 4 && h.getMinutes() === 0) location.reload(); }, 60000);
+aplicar();
+</script>
+</body>
+</html>
