@@ -461,6 +461,14 @@ tr:last-child td{border-bottom:0}
 .mfoot{padding:18px 28px;border-top:1px solid var(--line);display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap;background:#fbfcfe}
 .sec{margin-bottom:26px}
 .sec h4{margin:0 0 12px;font-size:12px;letter-spacing:.7px;color:#8b95a7;font-weight:600}
+.sec.dobra{margin-bottom:12px;border:1px solid var(--line);border-radius:14px;padding:13px 16px;background:#fff}
+.sec.dobra>h4{margin:0;cursor:pointer;user-select:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sec.dobra:not(.fechada)>h4{margin-bottom:12px}
+.sec.dobra.fechada>*:not(h4){display:none!important}
+.sec.dobra.fechada:hover{background:#f6f8fc}
+.sec.dobra.fechada>h4 .so-aberto{display:none}
+.sec-resumo{font-weight:500;letter-spacing:0;text-transform:none;font-size:12px;color:var(--muted);max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec-seta{margin-left:auto;color:var(--blue);font-size:12px;font-weight:700;white-space:nowrap}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 label.f{display:block}
 label.f i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:500}
@@ -601,6 +609,8 @@ details.lgbox[open] summary h3::before{content:'▾ '}
 .lgbox h3 small{font-weight:500;color:var(--muted)}
 .lgjun{font-size:12.5px;line-height:1.6;padding:6px 0;border-bottom:1px dashed var(--line)}
 .lgeco{display:inline-block;margin-left:6px;background:#e8f6ee;color:#0f6b3c;border-radius:6px;padding:1px 8px;font-weight:700}
+@keyframes tvPulsa{0%,100%{box-shadow:0 0 0 0 rgba(255,95,82,0)}50%{box-shadow:0 0 0 16px rgba(255,95,82,.30);background:rgba(192,57,43,.5)}}
+.tv-urg{border:2px solid #ff5f52!important;background:rgba(192,57,43,.30)!important;animation:tvPulsa .9s ease 7}
 </style>
 </head>
 <body>
@@ -609,7 +619,7 @@ details.lgbox[open] summary h3::before{content:'▾ '}
   <button onclick="irPara('quadro')"><span>📋</span>Quadro</button>
   <button onclick="irPara('logistica')"><span>🚚</span>Logística</button>
   <button onclick="irPara('calendario')"><span>📅</span>Calendário</button>
-  <button onclick="abrirTV()"><span>📺</span>TV</button>
+  <button onclick="escolherTV()"><span>📺</span>TV</button>
   <button onclick="document.getElementById('busca-global').focus()"><span>🔎</span>Buscar</button>
 </nav>
 <div style="display:flex;align-items:center;gap:12px">
@@ -639,7 +649,7 @@ details.lgbox[open] summary h3::before{content:'▾ '}
         <button class="pill" onclick="toggleMais(event)" title="Outras ferramentas">☰ Mais ▾</button>
         <div class="menu-mais" id="menu-mais" onclick="fecharMais()">
           <button onclick="toggleEscuro()">🌙 Modo escuro<small>liga e desliga neste aparelho</small></button>
-          <button onclick="abrirTV()">📺 Operações externas<small>tela grande para a TV: o que está na rua hoje e nos próximos dias</small></button>
+          <button onclick="escolherTV()">📺 Operações externas<small>tela grande para a TV: o que está na rua hoje e nos próximos dias</small></button>
           <button onclick="abrirLixeira()">🗑 Lixeira<small>eventos excluídos — traga de volta com um clique</small></button>
           <button onclick="relatorioOps()">🖨 Relatório de operações<small>montagens e desmontagens do período</small></button>
           <button onclick="abrirPuxarCard()">📥 Puxar card do Pipefy<small>pelo número do card — de qualquer fase</small></button>
@@ -1641,6 +1651,7 @@ const Store = (() => {
 if(typeof location !== 'undefined' && /^#motorista=/.test(location.hash || '')) window.__modoMotorista = true;
 if(typeof location !== 'undefined' && /^#recebi=/.test(location.hash || '')) window.__modoRecebi = true;
 if(typeof location !== 'undefined' && /^#consulta/.test(location.hash || '')) window.__soConsulta = true;
+if(typeof location !== 'undefined' && /^#semana/.test(location.hash || '')) window.__modoSemana = true;
 try{ if(window.__soConsulta) document.addEventListener('DOMContentLoaded', ()=>document.body.classList.add('so-ver')); }catch(e){}
 const NUVEM = {
   url: 'https://isnczssssikqjukpecsf.supabase.co',
@@ -2115,7 +2126,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '10/12 11:45';
+const VERSAO = '10/12 13:55';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -5473,6 +5484,57 @@ function slugVisto(s){ return semAcentoSimples(String(s||'')).replace(/[^a-z0-9]
 function linkRecebi(ev, quem){
   const b = baseCentral(); if(!b || !quem) return null;
   return b + '#recebi=' + encodeURIComponent(ev.id + '|' + quem);
+}
+/* 📅 minha semana: o montador abre no celular e vê só os dias DELE */
+function semanaEscolhe(n){ try{ localStorage.setItem('cpl:eusou', n); }catch(e){} paginaSemana(); }
+function semanaTrocar(){ try{ localStorage.removeItem('cpl:eusou'); }catch(e){} paginaSemana(); }
+function paginaSemana(){
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  let nome = decodeURIComponent(String(location.hash||'').replace(/^#semana=?/, ''));
+  if(!nome){ try{ nome = localStorage.getItem('cpl:eusou') || ''; }catch(e){} }
+  const div = document.createElement('div');
+  div.id = 'mot-page';
+  div.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0f1733;color:#fff;font-family:Segoe UI,Arial,sans-serif;overflow:auto;padding:24px 16px 60px';
+  if(!nome){
+    div.innerHTML = '<div style="font-size:14px;color:#aab4d4">MINHA SEMANA</div>'+
+      '<h1 style="font-size:24px;margin:8px 0 14px">Quem é você?</h1>'+
+      equipes.filter(e=>e.nome !== EQUIPE_TERC).map(e=>
+        '<div style="font-size:13px;font-weight:800;color:#9fb0dd;margin:14px 0 6px">EQUIPE '+esc(e.nome).toUpperCase()+'</div>'+
+        [e.nome, ...(e.membros||[]).filter(m=>m!==e.nome)].map(m=>
+          '<button onclick="semanaEscolhe(\''+String(m).replace(/'/g,'')+'\')" style="display:block;width:100%;margin-bottom:8px;padding:15px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:#1b2750;color:#fff;text-align:left">👤 '+esc(m)+(m===e.nome?' <small style="color:#ffd79a">(líder)</small>':'')+'</button>').join('')
+      ).join('')+
+      '<div style="margin-top:14px;font-size:13px;color:#aab4d4">Escolhe uma vez — da próxima o link já abre na sua semana.</div>';
+  } else {
+    const dias = [];
+    for(let k = 0; k < 7; k++){
+      const D = somaDiaISO(HOJE, k);
+      let corpo = '', cor = '#2a3663';
+      try{
+        if(folgaDe(nome, D)){ corpo = '😴 <b>FOLGA</b>'; cor = '#1e6b3c'; }
+        else {
+          const sb2 = baseDoDia(D).find(s=>pessoasBase(s).includes(nome) || (s.equipe && equipes.some(e=>e.nome===s.equipe && (e.nome===nome || (e.membros||[]).includes(nome)))));
+          const ops = (((opsDoDia(D) || {}).ops) || []).filter(o=>{ try{ return pessoasTrabalhando(o, D).some(p=>p.nome === nome); }catch(e){ return false; } });
+          if(ops.length){
+            corpo = ops.map(o=>(o.ev.manutPai ? '🔧 ' : o.fase==='desm' ? '📤 ' : '🔨 ')+'<b>'+esc(nomeTV(o.ev.nome))+'</b>'+
+              ((o.ev.cidade && o.ev.cidade !== '—') ? ' · '+esc(o.ev.cidade) : '')+(o.hora ? '<br><small style="color:#ffd79a">⏰ no local às '+o.hora+'</small>' : '')).join('<br>');
+            cor = '#a86412';
+          }
+          else if(sb2){ corpo = '🏠 <b>Serviço na base</b>'+(horaBase(sb2) ? ' · '+esc(horaBase(sb2)) : '')+(sb2.oque ? '<br><small style="color:#aab4d4">'+esc(sb2.oque)+'</small>' : ''); cor = '#1c4fa0'; }
+          else corpo = '<span style="color:#8f9cc4">— sem escala marcada</span>';
+        }
+      }catch(e){ corpo = '<span style="color:#8f9cc4">—</span>'; }
+      dias.push('<div style="display:flex;gap:12px;align-items:flex-start;background:#141f45;border:1px solid #243159;border-left:5px solid '+cor+';border-radius:12px;padding:12px 14px;margin-bottom:9px">'+
+        '<div style="min-width:74px"><div style="font-size:12px;color:#9fb0dd;font-weight:800">'+rotDia(D).split(' ')[0]+'</div><div style="font-size:19px;font-weight:800">'+fmtD(D).slice(0,5)+'</div>'+(D===HOJE?'<div style="font-size:10.5px;color:#ffd79a;font-weight:800">HOJE</div>':'')+'</div>'+
+        '<div style="font-size:16.5px;line-height:1.45;flex:1">'+corpo+'</div></div>');
+    }
+    div.innerHTML = '<div style="font-size:14px;color:#aab4d4">MINHA SEMANA</div>'+
+      '<h1 style="font-size:25px;margin:6px 0 2px">👤 '+esc(nome)+'</h1>'+
+      '<div style="font-size:13px;color:#aab4d4;margin-bottom:14px">próximos 7 dias · <a style="color:#6fb3ff" onclick="semanaTrocar()">não é você? trocar</a></div>'+
+      dias.join('')+
+      '<button onclick="location.reload()" style="display:block;width:100%;margin-top:10px;padding:14px;font-size:16px;font-weight:700;border:0;border-radius:12px;background:#26356e;color:#fff">🔄 Atualizar</button>';
+  }
+  document.body.innerHTML = '';
+  document.body.appendChild(div);
 }
 function paginaRecebi(){
   const [evId, quem] = decodeURIComponent(location.hash.replace(/^#recebi=/,'')).split('|');
@@ -10658,8 +10720,26 @@ function tvLogHtml(){
     }
     return '';   /* sem GPS: só o horário de saída já diz tudo */
   };
-  const cartao = (c) => '<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 18px;margin-bottom:10px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">'+c+'</div>';
+  const cartao = (c, cls) => '<div class="'+(cls||'')+'" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 18px;margin-bottom:10px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">'+c+'</div>';
   const sec = (t, corpo) => corpo ? '<div style="margin-bottom:18px"><div style="font-size:15px;font-weight:800;letter-spacing:.8px;color:#9fb0dd;margin-bottom:8px">'+t+'</div>'+corpo+'</div>' : '';
+  /* atrasado ou recado novo do motorista: pisca em vermelho e sobe pro topo */
+  const urgente = r => {
+    const l = LOCS[r.key];
+    if(!l || l.status === 'abriu'){
+      const m = _minHM(r.saida) != null ? _minHM(r.saida) : _minHM(r.x && r.x.hora);
+      if(m != null && (new Date().getHours()*60 + new Date().getMinutes() - m) >= 15) return 'atraso';
+    }
+    const ob = l && Array.isArray(l.obs) && l.obs.length ? l.obs[l.obs.length-1] : null;
+    if(ob && Date.now() - (ob.t||0) < 10*60*1000) return 'recado';
+    return null;
+  };
+  const recadoTV = r => {
+    const l = LOCS[r.key];
+    const ob = l && Array.isArray(l.obs) && l.obs.length ? l.obs[l.obs.length-1] : null;
+    if(!ob || Date.now() - (ob.t||0) >= 10*60*1000) return '';
+    return '<span style="flex-basis:100%;font-size:17px"><b style="color:#ffd88a">💬 '+_lgEsc(new Date(ob.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))+' recado do motorista:</b> <b>'+_lgEsc(String(ob.txt).slice(0,120))+'</b></span>';
+  };
+  saem.sort((a,b)=>(urgente(b) ? 1 : 0) - (urgente(a) ? 1 : 0));
   const bSaem = saem.map(r=>cartao(
     seloOrd(r)+
     '<b style="font-size:21px;min-width:210px">🚚 '+esc(r.x.v.tipo+' '+r.x.v.placa)+
@@ -10668,7 +10748,7 @@ function tvLogHtml(){
     '<span style="flex:1;min-width:220px;font-size:18px">'+(r.x.motorista?'🧑‍✈️ '+esc(r.x.motorista)+' · ':'')+(r.o.fase==='desm'?'📤 ':'🔨 ')+esc(nomeTV(r.o.ev.nome))+(r.o.ev.cidade&&r.o.ev.cidade!=='—'?' <span style="color:#9fb0dd">· '+esc(r.o.ev.cidade)+'</span>':'')+(r.x.junto?' 🔗':'')+'</span>'+
     '<span style="font-size:17px;color:#cdd8f5">sai '+esc(r.saida||'—')+'</span>'+
     (r.fica ? '<span style="font-size:16px;color:#ffb25e">🅿 fica no local'+(r.fica !== true ? ' até '+fmtD(r.fica).slice(0,5) : '')+'</span>' : (r.permanece ? '<span style="font-size:16px;color:#ffb25e">🅿 fica no local</span>' : ''))+
-    (stViagem(r) ? '<span style="font-size:17px">'+stViagem(r)+'</span>' : ''))).join('');
+    (stViagem(r) ? '<span style="font-size:17px">'+stViagem(r)+'</span>' : '')+recadoTV(r), urgente(r) ? 'tv-urg' : '')).join('');
   const bPar = parados.map(p=>{ const v = veiculos.find(x=>x.id===p.vid) || veicParada(p.vid);
     if(p.it && p.it.parada){ const pa = p.it.parada, evL = pa.ev ? eventos.find(z=>z.id===pa.ev) : null;
       return cartao('<b style="font-size:20px;min-width:210px">🅿 '+esc(v?v.tipo+' '+v.placa:'')+'</b>'+
@@ -10907,13 +10987,14 @@ function verEventoCompleto(id){
   else if(s.tipo==='aguarda') acoes += '<button class="btn-orange" onclick="sugerirAgora(\''+ev.id+'\')">🤖 Sugerir equipe já</button>';
   else acoes += '<button class="mini" onclick="reabrir(\''+ev.id+'\')">Reabrir planejamento</button>';
 
+  if(SEC_EV !== ev.id){ SEC_EV = ev.id; SEC_AB = new Set(); }
   document.getElementById('m-ev').innerHTML =
   '<header><div><h2>'+ev.nome+'</h2><div class="os">OS '+ev.os+' · '+ev.local+' · '+ev.cidade+'</div>'+
     '<div class="selo"><span class="badge '+s.classe+'">'+s.texto+'</span>'+
       opChip(ev)+faseChip(ev.fase)+'</div></div>'+
     '<button class="x" onclick="fechar(\'ov-ev\')">✕</button></header>'+
-  '<div class="mbody">'+barraSecoes(ev)+
-  '<div class="sec" id="sec-datas"><h4>'+dotSec(ev,'datas')+' 📅 DATAS</h4><div class="info">'+
+  '<div class="mbody">'+resumoEvTopo(ev)+barraSecoes(ev)+
+  '<div class="sec dobra'+secCl('datas')+'" id="sec-datas"><h4 onclick="toggleSec(\'datas\',event)">'+dotSec(ev,'datas')+' 📅 DATAS'+secResumo(ev,'datas')+'</h4><div class="info">'+
       '<div><i>Fase atual</i><select class="sel-fase" onchange="setFase(\''+ev.id+'\',this.value)">'+
         '<option value="">— sem fase —</option>'+
         [...new Set([...FASES_PADRAO, ...(ev.fase ? [ev.fase] : [])])]
@@ -10952,7 +11033,7 @@ function verEventoCompleto(id){
       blocoManutEv(ev)+
       '</div></div>'+
 
-    '<div class="sec" id="sec-equipes"><h4>'+dotSec(ev,'equipes')+' 👥 EQUIPES</h4>'+
+    '<div class="sec dobra'+secCl('equipes')+'" id="sec-equipes"><h4 onclick="toggleSec(\'equipes\',event)">'+dotSec(ev,'equipes')+' 👥 EQUIPES'+secResumo(ev,'equipes')+'</h4>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">'+
         '<button class="mini" style="font-weight:800;padding:9px 16px;'+(eq!==EQUIPE_TERC?'background:#1c4fa0;border-color:#1c4fa0;color:#fff':'')+'" onclick="defEquipeTipo(\''+ev.id+'\',\'nossa\')">🏠 EQUIPE NOSSA</button>'+
         '<button class="mini" style="font-weight:800;padding:9px 16px;'+(eq===EQUIPE_TERC?'background:#6b5bb5;border-color:#6b5bb5;color:#fff':'')+'" onclick="defEquipeTipo(\''+ev.id+'\',\'terc\')">🤝 TERCEIRIZADA</button>'+
@@ -11021,10 +11102,10 @@ function verEventoCompleto(id){
       '</div>'+
     '</div></div>'+
 
-    '<div class="sec" id="sec-caminhoes"><h4>'+dotSec(ev,'caminhoes')+' 🚚 CAMINHÕES'+
-      ((ev.veiculos && ev.veiculos.length) ? ' <button class="mini" style="margin-left:8px;text-transform:none;letter-spacing:0" title="Tira a escolha dos caminhões da montagem — o card e a TV voltam a mostrar A DEFINIR" onclick="quickCaminhao(\''+ev.id+'\',\'__limpar\');verEvento(\''+ev.id+'\')">↺ A definir (tirar a escolha)</button>' : '')+
-      (listaCavalos().length ? ' <button class="mini" style="margin-left:6px;text-transform:none;letter-spacing:0;color:#5b3fa8;border-color:#cdbcf2" title="Manda um cavalo sozinho, sem carreta — buscar carreta, puxar prancha, apoio" onclick="abrirCavSolo(\''+ev.id+'\')">➕ 🚛 Cavalo sem carreta</button>' : '')+
-      '</h4>'+
+    '<div class="sec dobra'+secCl('caminhoes')+'" id="sec-caminhoes"><h4 onclick="toggleSec(\'caminhoes\',event)">'+dotSec(ev,'caminhoes')+' 🚚 CAMINHÕES'+
+      ((ev.veiculos && ev.veiculos.length) ? ' <button class="mini so-aberto" style="margin-left:8px;text-transform:none;letter-spacing:0" title="Tira a escolha dos caminhões da montagem — o card e a TV voltam a mostrar A DEFINIR" onclick="quickCaminhao(\''+ev.id+'\',\'__limpar\');verEvento(\''+ev.id+'\')">↺ A definir (tirar a escolha)</button>' : '')+
+      (listaCavalos().length ? ' <button class="mini so-aberto" style="margin-left:6px;text-transform:none;letter-spacing:0;color:#5b3fa8;border-color:#cdbcf2" title="Manda um cavalo sozinho, sem carreta — buscar carreta, puxar prancha, apoio" onclick="abrirCavSolo(\''+ev.id+'\')">➕ 🚛 Cavalo sem carreta</button>' : '')+
+      secResumo(ev,'caminhoes')+'</h4>'+
       '<label style="display:flex;gap:7px;align-items:center;font-size:13px;cursor:pointer;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px;'+(ev.semCaminhao?'border-color:#1c4fa0;color:#1c4fa0;font-weight:700':'')+'" title="Serviço que vai só com os montadores — a Central para de cobrar caminhão e não reserva nenhum">'+
         '<input type="checkbox" '+(ev.semCaminhao?'checked':'')+' onchange="setSemCaminhao(\''+ev.id+'\',this.checked)">🚫 Sem caminhão — vai só a equipe</label>'+
       blocoParadasEv(ev)+
@@ -11057,11 +11138,11 @@ function verEventoCompleto(id){
     blocoJuntarEv(ev)+blocoPermanencia(ev)+''+
     '</div>'+
   
-    '<div class="sec" id="sec-checklist"><h4 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+dotSec(ev,'checklist')+' ✅ CHECKLIST DO MATERIAL <span style="font-weight:500;color:var(--muted);font-size:12px;text-transform:none;letter-spacing:0">nosso ou terceirizado — clique na etiqueta do item para alternar</span>'+
-      '<button class="mini" style="font-weight:600" onclick="abrirCrono(\''+ev.id+'\')">📋 Cronograma de montagem</button>'+
-      '<button class="mini" style="font-weight:600" onclick="abrirOS(\''+ev.id+'\')" title="Cole o texto da OS e a lista de material entra sozinha, casada com o catálogo">📄 Ler material da OS</button>'+
-      '<button class="mini" style="font-weight:600" onclick="abrirImpQuant(\''+ev.id+'\')" title="Cole o Total de peças que sai do quantificador — os itens entram no evento com o mesmo nome, e nomes iguais somam">📥 Colar da quantificação</button>'+
-      '<button class="mini" style="font-weight:600" onclick="imprimirChecklist(\''+ev.id+'\')" title="Imprime o checklist separado em NOSSO e TERCEIRIZADO">🖨 Imprimir</button></h4>'+
+    '<div class="sec dobra'+secCl('checklist')+'" id="sec-checklist"><h4 onclick="toggleSec(\'checklist\',event)" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+dotSec(ev,'checklist')+' ✅ CHECKLIST DO MATERIAL <span style="font-weight:500;color:var(--muted);font-size:12px;text-transform:none;letter-spacing:0">nosso ou terceirizado — clique na etiqueta do item para alternar</span>'+
+      '<button class="mini so-aberto" style="font-weight:600" onclick="abrirCrono(\''+ev.id+'\')">📋 Cronograma de montagem</button>'+
+      '<button class="mini so-aberto" style="font-weight:600" onclick="abrirOS(\''+ev.id+'\')" title="Cole o texto da OS e a lista de material entra sozinha, casada com o catálogo">📄 Ler material da OS</button>'+
+      '<button class="mini so-aberto" style="font-weight:600" onclick="abrirImpQuant(\''+ev.id+'\')" title="Cole o Total de peças que sai do quantificador — os itens entram no evento com o mesmo nome, e nomes iguais somam">📥 Colar da quantificação</button>'+
+      '<button class="mini so-aberto" style="font-weight:600" onclick="imprimirChecklist(\''+ev.id+'\')" title="Imprime o checklist separado em NOSSO e TERCEIRIZADO">🖨 Imprimir</button>'+secResumo(ev,'checklist')+'</h4>'+
       '<div class="rolar"><table><thead><tr><th>Material</th><th>Qtd</th><th>Peso</th><th>Volume</th><th></th></tr></thead><tbody>'+itens+'</tbody></table></div>'+
       '<div class="tot"><div><i>Peso total</i><b>'+num(c.peso)+' kg</b></div>'+
       '<div><i>Volume total</i><b>'+num(c.vol)+' m³</b></div>'+
@@ -11075,13 +11156,13 @@ function verEventoCompleto(id){
     '</div>'+
 
     
-    '<div class="sec" id="sec-riscos"><h4>'+dotSec(ev,'riscos')+' 🌦 TEMPO E DIAS FORA</h4>'+
+    '<div class="sec dobra'+secCl('riscos')+'" id="sec-riscos"><h4 onclick="toggleSec(\'riscos\',event)">'+dotSec(ev,'riscos')+' 🌦 TEMPO E DIAS FORA'+secResumo(ev,'riscos')+'</h4>'+
       '<div class="info" style="margin-top:10px">'+'<div style="grid-column:1/-1"><i>🌦 Previsão do tempo nos dias de trabalho</i>'+blocoClima(ev)+'</div>'+
       blocoDiasFora(ev)+'</div>'+
     '</div>'+
 
     
-    '<div class="sec" id="sec-producao"><h4>'+dotSec(ev,'producao')+' 🎬 PRODUÇÃO</h4>'+
+    '<div class="sec dobra'+secCl('producao')+'" id="sec-producao"><h4 onclick="toggleSec(\'producao\',event)">'+dotSec(ev,'producao')+' 🎬 PRODUÇÃO'+secResumo(ev,'producao')+'</h4>'+
       '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;border:1px solid '+((ev.nfM&&(!ev.desm||ev.nfD))?'#bfe3cd;background:#f1faf4':'#f0d9a8;background:#fdf8ec')+';border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px">'+
         '<b>🧾 Nota fiscal</b>'+
         '<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" '+(ev.nfM?'checked':'')+' onchange="setCampo(\''+ev.id+'\',\'nfM\',this.checked||null)"> remessa emitida (montagem'+(ev.mont?' '+fmtD(ev.mont).slice(0,5):'')+')</label>'+
@@ -11153,6 +11234,21 @@ function virarDia(){
 }
 if(typeof setInterval === 'function' && typeof window !== 'undefined') setInterval(()=>{ try{ virarDia(); }catch(e){} }, 60000);
 function limparSecCache(){ SEC_CACHE = new Map(); EMENDAS = null; OCUP_CACHE = {}; SEGUIDOS = null; DIAS_PESSOA = null; CONF_PESSOAS = null; CAM_RUA = null; PREV_CACHE = null; }
+/* seções do evento dobradas: abre só o que vai mexer */
+let SEC_AB = new Set(), SEC_EV = null;
+function secCl(k){ return SEC_AB.has(k) ? '' : ' fechada'; }
+function secResumo(ev, k){
+  let t = ''; try{ t = String((secoesStatus(ev)[k] || {}).txt || ''); }catch(e){}
+  return '<span class="sec-resumo">'+_lgEsc(t.slice(0, 80))+'</span><span class="sec-seta">'+(SEC_AB.has(k) ? '▴ fechar' : '▾ abrir')+'</span>';
+}
+function toggleSec(k, e2){
+  try{ if(e2 && e2.target && e2.target.closest('button,select,input,a,label,textarea')) return; }catch(e){}
+  const aberto = !SEC_AB.has(k);
+  if(aberto) SEC_AB.add(k); else SEC_AB.delete(k);
+  const el = document.getElementById('sec-' + k);
+  if(el){ el.classList.toggle('fechada', !aberto);
+    const s2 = el.querySelector('.sec-seta'); if(s2) s2.textContent = aberto ? '▴ fechar' : '▾ abrir'; }
+}
 function secoesStatus(ev){
   const ck = ev.id + '|' + HOJE;
   if(SEC_CACHE.has(ck)) return SEC_CACHE.get(ck);
@@ -11249,6 +11345,31 @@ function secoesStatusCalc(ev){
 }
 const COR_TXT = {verde:'pronto', amar:'atenção', verm:'trava'};
 function dotSec(ev, k){ const s = secoesStatus(ev)[k]; return s ? '<span class="sdot '+s.cor+'" title="'+COR_TXT[s.cor]+': '+String(s.txt).replace(/"/g,'&quot;')+' · responsável: '+String(s.dono).replace(/"/g,'&quot;')+'"></span>' : ''; }
+function resumoEvTopo(ev){
+  const esc2 = s => String(s==null?'':s).replace(/</g,'&lt;');
+  const AD = '<span style="color:#a86412">A definir</span>';
+  const eq = ev.equipe;
+  let eqTxt = AD;
+  if(eq === EQUIPE_TERC) eqTxt = '🤝 Terceirizada';
+  else if(eq) eqTxt = esc2(eq) + ' +' + montadoresOp(ev, eq).length;
+  else if(ev.montOp && ev.montOp.length) eqTxt = ev.montOp.length + ' montador(es)';
+  let camTxt = AD;
+  if(ev.semCaminhao) camTxt = '🚫 sem caminhão';
+  else if(ev.veiculos && ev.veiculos.length){
+    const pls = ev.veiculos.map(id=>{ const v = veiculos.find(x=>x.id===id); return v ? v.placa : ''; }).filter(Boolean);
+    camTxt = esc2(pls.slice(0,2).join(', ')) + (pls.length > 2 ? ' +' + (pls.length - 2) : '');
+  }
+  const pr = ev.produtor ? (ev.produtor === SEM_PRODUTOR ? 'sem produtor' : esc2(ev.produtor)) : AD;
+  const li = (rot, val) => '<div style="flex:1 1 135px;min-width:120px"><div style="font-size:10px;letter-spacing:.7px;color:var(--muted);font-weight:800">'+rot+'</div><div style="font-size:13.5px;font-weight:800;margin-top:2px">'+(val || '—')+'</div></div>';
+  return '<div style="display:flex;gap:12px;flex-wrap:wrap;background:#f6f8fc;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:14px">'+
+    li('🔨 MONTAGEM', ev.mont ? fmtDH(ev.mont) : '') +
+    li('🎪 EVENTO', ev.evt ? fmtD(ev.evt) : '') +
+    li('📤 DESMONTAGEM', ev.desm ? fmtDH(ev.desm) : '') +
+    li('👷 EQUIPE', eqTxt) +
+    li('🚚 CAMINHÃO', camTxt) +
+    li('🎬 PRODUTOR', pr) +
+  '</div>';
+}
 function barraSecoes(ev){
   const st = secoesStatus(ev);
   return '<div class="secbar">'+SECOES.map(([k,n])=>'<button title="'+COR_TXT[st[k].cor]+': '+String(st[k].txt).replace(/"/g,'&quot;')+' · responsável: '+String(st[k].dono).replace(/"/g,'&quot;')+'" onclick="irSecao(\''+k+'\')"><span class="sdot '+st[k].cor+'"></span>'+n+'</button>').join('')+'</div>';
@@ -11256,6 +11377,8 @@ function barraSecoes(ev){
 function irSecao(k){
   if(k === 'nf') k = 'producao';
   const el = document.getElementById('sec-' + k); if(!el) return;
+  SEC_AB.add(k); el.classList.remove('fechada');
+  try{ const s2 = el.querySelector('.sec-seta'); if(s2) s2.textContent = '▴ fechar'; }catch(e){}
   const bar = document.querySelector('#m-ev .secbar');
   const ov = document.getElementById('ov-ev');
   if(ov && el.getBoundingClientRect){
@@ -15071,7 +15194,7 @@ function renderCadastros(){
       '<select class="cad" style="width:100px" onchange="setVeiculoCampo(\''+v.id+'\',\'status\',this.value)">'+
         ['Aferido','Estimado'].map(s2=>'<option '+(s2===v.status?'selected':'')+'>'+s2+'</option>').join('')+'</select></td>'+
     '<td style="text-align:right;white-space:nowrap">'+
-      '<button class="mini" title="Checklists que os motoristas preencheram antes de sair com este caminhão" onclick="abrirChecklists(\''+v.id+'\')">📋 Checklists</button> '+
+      '<button class="mini" title="Checklists que os motoristas preencheram antes de sair com este caminhão" onclick="abrirChecklists(\''+v.id+'\')">📋 Checklists</button> <button class="mini" title="Todas as fotos deste caminhão — carga e problemas, por dia" onclick="abrirFotosVeiculo(\''+v.id+'\')">📸 Fotos</button> '+
       '<button class="mini" style="'+(v.manut?'border-color:var(--green);color:var(--green)':'border-color:#b47f08;color:#b47f08')+'" onclick="toggleManutencao(\''+v.id+'\')">'+(v.manut?'✔ Voltar à frota':'🔧 Manutenção')+'</button> '+
       '<button class="mini danger" onclick="removerVeiculoFrota(\''+v.id+'\')">Excluir</button></td></tr>';
   }).join('')+
@@ -15777,6 +15900,8 @@ function mensagemEscala(ev){
   }
   const lr = (eq && eq !== EQUIPE_TERC) ? linkRecebi(ev, eq) : null;
   if(lr){ L.push(''); L.push('✅ *Recebeu a escala?* Toque aqui para confirmar:'); L.push(lr); }
+  const lsem = baseCentral();
+  if(lsem){ L.push(''); L.push('📅 *Minha semana* — cada um abre e vê os próprios dias:'); L.push(lsem + '#semana'); }
   return L.join('\n');
 }
 function enviarWhats(id){
@@ -17047,6 +17172,29 @@ function abrirFotoGrande(src){
   o.onclick = ()=>o.remove();
   document.body.appendChild(o);
 }
+async function abrirFotosVeiculo(vid){
+  const v = veiculos.find(x=>x.id===vid) || veicParada(vid);
+  lgModal('📸 Fotos — ' + _lgEsc(v ? v.tipo + ' ' + v.placa : ''), 'todas as fotos deste caminhão, por dia — carga na saída, na volta e problemas do checklist', '<div id="fot-lista"><div class="alert">Buscando na nuvem…</div></div>');
+  const box = document.getElementById('fot-lista'); if(!box) return;
+  if(!sb || !nuvemOk){ box.innerHTML = '<div class="alert">As fotos ficam na nuvem — sem internet agora.</div>'; return; }
+  try{
+    const r = await sb.from('plan_config').select('dados').like('chave', 'foto:%').eq('dados->>v', String(vid)).order('atualizado_em', {ascending:false}).limit(90);
+    if(r.error) throw r.error;
+    const L = (r.data || []).map(z=>z.dados || {}).filter(z=>z.b64);
+    if(!L.length){ box.innerHTML = '<div class="alert">Nenhuma foto deste caminhão ainda. Elas entram quando o motorista tira as fotos da carga e do checklist.</div>'; return; }
+    const porDia = {};
+    L.forEach(z=>{ const d2 = String(z.quando||'').slice(0,10) || '—'; (porDia[d2] = porDia[d2] || []).push(z); });
+    const rot = z => z.momento === 'volta' ? '🔙 volta' : z.momento === 'checklist' ? '⚠ ' + (z.item || 'problema') : '📦 saída';
+    box.innerHTML = Object.keys(porDia).sort().reverse().map(d2=>
+      '<div style="margin-bottom:16px"><div style="font-weight:800;font-size:13px;color:var(--ink2);margin-bottom:6px">📅 '+(d2!=='—' ? fmtD(d2)+' ('+rotDia(d2)+')' : 'sem data')+
+        ' <small style="color:var(--muted);font-weight:500">· '+_lgEsc([...new Set(porDia[d2].map(z=>nomeTV(z.evNome||'')))].filter(Boolean).join(', '))+'</small></div>'+
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:9px">'+
+        porDia[d2].map(z=>'<div><img class="fot-z" src="data:image/jpeg;base64,'+z.b64+'" style="width:100%;height:140px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in">'+
+          '<div style="font-size:11.5px;color:var(--muted);margin-top:3px">'+rot(z)+(z.mot ? ' · '+_lgEsc(z.mot) : '')+' · '+_fotoQuando(z.quando)+'</div></div>').join('')+
+      '</div></div>').join('');
+    box.querySelectorAll('.fot-z').forEach(im=>im.onclick = ()=>abrirFotoGrande(im.src));
+  }catch(e){ box.innerHTML = '<div class="alert red">Não consegui buscar as fotos: '+_lgEsc(e.message||e)+'</div>'; }
+}
 async function abrirFotosViagem(chave, titulo){
   lgModal('📸 Fotos da carga', _lgEsc(titulo||''), '<div id="fot-lista"><div class="alert">Buscando na nuvem…</div></div>');
   const box = document.getElementById('fot-lista'); if(!box) return;
@@ -17444,6 +17592,19 @@ if(typeof window !== 'undefined'){
   setInterval(()=>{ try{ if(!window.__modoMotorista && RT_ESTADO !== 'SUBSCRIBED') buscarNuvemLeve(); }catch(e){} }, 60000);
   setInterval(()=>{ try{ if(!window.__modoMotorista) buscarNuvemLeve(); }catch(e){} }, 120000);
 }
+/* ---- escolher o que passa na TV: só o Planejamento, ou o rodízio com a Conferência ---- */
+function escolherTV(){
+  try{ if(window.parent !== window){ abrirTV(); return; } }catch(e){}
+  if(window.__soConsulta){ abrirTV(); return; }
+  lgModal('\ud83d\udcfa Modo TV', 'o que voc\u00ea quer passar na televis\u00e3o?',
+    '<div style="display:grid;gap:10px">'+
+      '<button class="mini" style="padding:14px;font-size:14px;font-weight:800;text-align:left" onclick="fechar(\'ov-lg\');abrirTV()">\ud83d\udcfa S\u00f3 Planejamento<br><small style="font-weight:500;color:var(--muted)">a TV de sempre \u2014 o que est\u00e1 na rua hoje e nos pr\u00f3ximos dias</small></button>'+
+      '<button class="mini" style="padding:14px;font-size:14px;font-weight:800;text-align:left" onclick="fechar(\'ov-lg\');abrirRodizioTV()">\ud83d\udd01 Planejamento + Confer\u00eancia<br><small style="font-weight:500;color:var(--muted)">roda tudo de um painel, depois roda o outro \u2014 e fica girando sozinho</small></button>'+
+    '</div>');
+}
+function abrirRodizioTV(){
+  window.open('https://centraldeplanejamento.vercel.app/tv-rodizio.html', '_blank');
+}
 function abrirTV(){
   document.getElementById('tv').classList.add('on');
   try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
@@ -17621,8 +17782,22 @@ function rolarTV(){
     el2._pos = (el2._pos == null || Math.abs(el2._pos - el2.scrollTop) > 3) ? el2.scrollTop : el2._pos;
     el2._pos += 0.6;
     el2.scrollTop = el2._pos;
-    if(el2._pos >= max - 1){ el2._pausa = agora + 5000; el2._volta = true; el2._pos = null; }
+    if(el2._pos >= max - 1){ el2._pausa = agora + 5000; el2._volta = true; el2._fez = true; el2._pos = null; }
   });
+  /* rodou tudo (todas as listas desceram até o fim): avisa o tv-rodizio que a volta completou */
+  try{
+    if(window.parent !== window){
+      const els = [...document.querySelectorAll('#tv .tv-lista, #tv #tv-log')];
+      const rol = els.filter(e2=>e2.scrollHeight - e2.clientHeight > 4);
+      if(!window.__tvCicloT) window.__tvCicloT = Date.now();
+      const completou = rol.length ? rol.every(e2=>e2._fez) : (Date.now() - window.__tvCicloT > 45000);
+      if(completou){
+        rol.forEach(e2=>{ e2._fez = false; });
+        window.__tvCicloT = Date.now();
+        window.parent.postMessage({plenartTV:'ciclo', de:'planejamento'}, '*');
+      }
+    }
+  }catch(e){}
 }
 /* status da saída de hoje: SAIU, CARREGANDO (ou quase), PRÓXIMA */
 function statusTV(hs, D, o){
@@ -18293,6 +18468,7 @@ async function salvar(){
       await nuvemCarregar();
       if(window.__modoMotorista){ marcarSync(true); paginaMotorista(); return; }
       if(window.__modoRecebi){ marcarSync(true); paginaRecebi(); return; }
+      if(window.__modoSemana){ marcarSync(true); paginaSemana(); return; }
       dedupeEventos();
       /* primeira vez com a nuvem vazia: sobe o que já existe neste aparelho */
       if(!eventos.length && locais.length){
@@ -18339,6 +18515,7 @@ async function salvar(){
   /* celular do motorista: mostra a tela dele mesmo se a nuvem falhou (em vez da Central inteira) */
   if(typeof window !== 'undefined' && window.__modoMotorista){ try{ paginaMotorista(); }catch(e){} return; }
   if(typeof window !== 'undefined' && window.__modoRecebi){ try{ paginaRecebi(); }catch(e){} return; }
+  if(typeof window !== 'undefined' && window.__modoSemana){ try{ paginaSemana(); }catch(e){} return; }
   equipes.forEach(e=>{ if(!e.membros) e.membros = MEMBROS_PADRAO[e.nome] ? [...MEMBROS_PADRAO[e.nome]] : []; if(e.membros.length) e.montadores = e.membros.length; if(e.carro===undefined) e.carro = CARROS_PADRAO[e.nome] || ''; });
   /* dado antigo: o "contato do cliente" podia ser o nome OU o telefone */
   eventos.forEach(e=>{
