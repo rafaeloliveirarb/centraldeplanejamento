@@ -41,6 +41,8 @@
   <div class="lin" id="l-modo"></div>
   <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">Anúncio de voz (carregamentos e descarregamentos, de meia em meia hora)</div>
   <div class="lin" id="l-voz"></div>
+  <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">Qual voz</div>
+  <div class="lin" id="l-qvoz" style="max-width:520px"></div>
   <small>Toque em qualquer lugar da tela para abrir ou fechar este ajuste. A escolha fica gravada nesta TV.</small>
 </div>
 <script>
@@ -59,6 +61,16 @@ try{
 let ultTroca = Date.now();
 const sabeAvisar = {plan: false, conf: false};
 let voz = 'nao'; try{ voz = localStorage.getItem('tvr:voz') || 'nao'; }catch(e){}
+let vozNome = ''; try{ vozNome = localStorage.getItem('tvr:vozNome') || ''; }catch(e){}
+/* vozes em português do aparelho; preferência pelas femininas mais naturais */
+function vozesPt(){ try{ return speechSynthesis.getVoices().filter(v=>String(v.lang).toLowerCase().indexOf('pt') === 0); }catch(e){ return []; } }
+function vozEscolhida(){
+  const vs = vozesPt();
+  if(vozNome){ const v = vs.find(v2=>v2.name === vozNome); if(v) return v; }
+  const fem = ['thalita','francisca','luciana','camila','maria','letícia','leticia','fernanda','vitória','vitoria'];
+  for(const f of fem){ const v = vs.find(v2=>v2.name.toLowerCase().includes(f)); if(v) return v; }
+  return vs.find(v2=>String(v2.lang).toLowerCase().startsWith('pt-br')) || vs[0] || null;
+}
 let ultFala = 0;
 
 const fA = document.getElementById('fA'), fB = document.getElementById('fB');
@@ -101,7 +113,7 @@ window.addEventListener('message', e=>{
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(String(d.texto).slice(0, 3000));
       u.lang = 'pt-BR'; u.rate = 0.95;
-      try{ const v = speechSynthesis.getVoices().find(v2=>String(v2.lang).toLowerCase().startsWith('pt')); if(v) u.voice = v; }catch(e2){}
+      try{ const v = vozEscolhida(); if(v) u.voice = v; }catch(e2){}
       speechSynthesis.speak(u);
     }catch(e2){}
     return;
@@ -135,7 +147,19 @@ function pintar(){
   document.getElementById('l-voz').innerHTML =
     '<button class="'+(voz === 'sim' ? 'on' : '')+'" onclick="setVoz(\'sim\')">🔊 Ligada</button>'+
     '<button class="'+(voz !== 'sim' ? 'on' : '')+'" onclick="setVoz(\'nao\')">🔇 Desligada</button>';
+  const vs = vozesPt(), atual = vozEscolhida();
+  document.getElementById('l-qvoz').innerHTML = vs.length
+    ? vs.map((v, i)=>'<button class="'+(atual && v.name === atual.name ? 'on' : '')+'" style="font-size:13px;padding:8px 12px" onclick="setQVoz('+i+')">'+v.name.replace(/Microsoft |Google |\s*\(.*?\)| Online| Natural/g,'').trim()+'</button>').join('')
+    : '<small style="color:#8f9cc4">este aparelho não tem vozes em português instaladas — vai usar a voz padrão</small>';
 }
+function setQVoz(i){
+  const v = vozesPt()[i]; if(!v) return;
+  vozNome = v.name; try{ localStorage.setItem('tvr:vozNome', v.name); }catch(e){}
+  pintar();
+  /* fala um teste curto pra ouvir como ficou */
+  try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('Atenção, equipe. Esta é a voz dos anúncios.'); u.lang = 'pt-BR'; u.voice = v; speechSynthesis.speak(u); }catch(e){}
+}
+try{ speechSynthesis.onvoiceschanged = ()=>{ if(document.getElementById('cfg').classList.contains('on')) pintar(); }; }catch(e){}
 function setVoz(v){
   voz = v; try{ localStorage.setItem('tvr:voz', v); }catch(e){}
   pintar();
