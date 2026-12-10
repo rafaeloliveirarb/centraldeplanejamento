@@ -2115,7 +2115,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '09/12 15:25';
+const VERSAO = '10/12 11:35';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -13185,19 +13185,51 @@ function ocorrRecentes(dias){
   return out.sort((a,b)=>String(b.o.d).localeCompare(String(a.o.d)) || String(b.o.q||'').localeCompare(String(a.o.q||'')));
 }
 
+/* escolher no seletor: caminhão normal, frete, ou CAVALO (a carreta entra como sugestão presa nele) */
+function escolherVeiculo(evId, val, fase){
+  if(!val) return;
+  if(val === '__frete') return abrirFreteForm(evId, fase);
+  if(String(val).startsWith('cav:')) return addCavaloComCarreta(evId, String(val).slice(4), fase);
+  addVeiculo(evId, val, fase);
+}
+function carretaParaCavalo(ev, fase, cid){
+  /* a melhor carreta para esse cavalo puxar: livre no dia, fora de manutenção, maior primeiro */
+  try{
+    const D = dia(fase === 'desm' ? ev.desm : ev.mont) || HOJE;
+    const uso = (logItensDia(D) || {}).vs || {};
+    const atual = frotaDo(ev, fase) || [];
+    const cands = veiculos.filter(v=>ehCarreta(v) && !v.manut).sort((a,b)=>(+b.vol||0) - (+a.vol||0));
+    return cands.find(v=>!(uso[v.id]||[]).length && !atual.includes(v.id)) || cands.find(v=>!atual.includes(v.id)) || cands[0] || null;
+  }catch(e){ return null; }
+}
+function addCavaloComCarreta(evId, cid, fase){
+  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
+  const c = cavaloObj(cid); if(!c) return;
+  const sug = carretaParaCavalo(ev, fase, cid);
+  if(!sug) return toast('⚠ Nenhuma carreta cadastrada para o cavalo puxar — cadastre na aba Caminhões (ou use o botão Cavalo sem carreta).');
+  addVeiculo(evId, sug.id, fase);
+  setCavaloEv(evId, fase, sug.id, cid, true);
+  toast('🚛 Cavalo ' + c.placa + ' entrou puxando a sugestão ' + sug.tipo + ' ' + sug.placa + ' — pode trocar a carreta ou o cavalo na linha da viagem.');
+  verEvento(evId);
+}
 /* seletor e lista de veículos de uma fase */
 function blocoFrota(ev, modo){
   const fase = modo==='desm' || modo==='lista-desm' ? 'desm' : 'mont';
   const fr = frotaDo(ev, fase);
   if(modo==='mont' || modo==='desm')
     return '<label class="f"><i>Adicionar veículo '+(fase==='desm'?'à desmontagem':'à montagem')+'</i>'+
-      '<select onchange="if(this.value===\'__frete\'){abrirFreteForm(\''+ev.id+'\',\''+fase+'\')}else{addVeiculo(\''+ev.id+'\',this.value,\''+fase+'\')};this.value=\'\'">'+
+      '<select onchange="escolherVeiculo(\''+ev.id+'\',this.value,\''+fase+'\');this.value=\'\'">'+
       '<option value="">Escolher veículo...</option>'+
       '<option value="__frete">🚛 FRETE — caminhão de fora (placa e freteiro)…</option>'+
       veiculos.map(v2=>{ const n = fr.filter(x=>x===v2.id).length;
         return '<option value="'+v2.id+'"'+(v2.manut?' disabled':'')+'>'+v2.tipo+' '+v2.placa+' — '+num(v2.vol)+' m³ / '+num(v2.peso)+' kg'+
           (v2.manut ? ' · 🔧 EM MANUTENÇÃO' : '')+
           (n ? ' · já com '+n+' viagem'+(n>1?'s':'') : '')+'</option>'; }).join('')+
+      (listaCavalos().length ? '<optgroup label="🚛 Cavalos — escolha o cavalo e a Central sugere a carreta">'+
+        listaCavalos().map(c2=>{ const sug = carretaParaCavalo(ev, fase, c2.id);
+          return '<option value="cav:'+c2.id+'"'+(c2.manut?' disabled':'')+'>🚛 CAVALO '+c2.placa+
+            (c2.manut ? ' · 🔧 EM MANUTENÇÃO' : (sug ? ' — sugestão: puxar '+sug.tipo+' '+sug.placa : ' — sem carreta livre'))+'</option>'; }).join('')+
+        '</optgroup>' : '')+
       '</select><small style="color:var(--muted);font-size:11.5px">Pode escolher o mesmo caminhão de novo — cada vez é mais uma viagem.</small></label>';
   const esc = escalaDo(ev, fase);
   const conta = {}, total = {};
