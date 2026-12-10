@@ -23,6 +23,10 @@
   #cfg button{border:1px solid #2c3a6e;background:#1b2750;color:#cdd8f5;border-radius:10px;padding:10px 16px;font-size:15px;font-weight:700;cursor:pointer}
   #cfg button.on{background:#f0851e;border-color:#f0851e;color:#fff}
   #cfg small{color:#8f9cc4;display:block;margin-top:4px;font-size:12.5px}
+  /* entrada: um toque e vira tela cheia */
+  #entra{position:fixed;inset:0;z-index:200;background:#0f1733;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  #entra button{border:0;background:#f0851e;color:#fff;font-size:26px;font-weight:800;border-radius:18px;padding:26px 44px;cursor:pointer;box-shadow:0 16px 50px rgba(0,0,0,.5);letter-spacing:.3px}
+  #entra small{display:block;font-size:14px;font-weight:600;margin-top:8px;opacity:.85}
 </style>
 </head>
 <body>
@@ -31,9 +35,10 @@
 <div id="pega"></div>
 <div id="prog"></div>
 <div id="selo">…</div>
+<div id="entra"><button>📺 TOCAR PARA TELA CHEIA<small>a TV começa a rodar sozinha</small></button></div>
 <div id="cfg">
   <h2>📺 TV do galpão — rodízio</h2>
-  <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">Tempo em cada tela</div>
+  <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">Quando trocar de tela</div>
   <div class="lin" id="l-temp"></div>
   <div style="font-size:13px;color:#8f9cc4;margin-bottom:6px">O que mostrar</div>
   <div class="lin" id="l-modo"></div>
@@ -46,11 +51,13 @@ const TELAS = {
   conf: {nome: '📦 Conferência',  url: 'https://conferenciagtp1.vercel.app/tv.html'}
 };
 const TEMPOS = [20, 30, 45, 60, 90];
-let seg = 45, modo = 'ambos';            /* ambos | plan | conf */
+let seg = 45, modo = 'ambos', troca = 'volta';   /* modo: ambos|plan|conf · troca: volta|tempo */
 try{
-  seg  = +(localStorage.getItem('tvr:seg')  || 45) || 45;
-  modo =   localStorage.getItem('tvr:modo') || 'ambos';
+  seg   = +(localStorage.getItem('tvr:seg')  || 45) || 45;
+  modo  =   localStorage.getItem('tvr:modo') || 'ambos';
+  troca =   localStorage.getItem('tvr:troca') || 'volta';
 }catch(e){}
+let ultTroca = Date.now();
 
 const fA = document.getElementById('fA'), fB = document.getElementById('fB');
 fA.src = TELAS.plan.url;
@@ -59,16 +66,34 @@ fB.src = TELAS.conf.url;
 let atual = 'plan', resto = seg, timer = null;
 function mostrar(q){
   atual = q;
+  ultTroca = Date.now();
   fA.classList.toggle('on', q === 'plan');
   fB.classList.toggle('on', q === 'conf');
-  document.getElementById('selo').textContent = TELAS[q].nome + (modo === 'ambos' ? '  ·  depois: ' + TELAS[q === 'plan' ? 'conf' : 'plan'].nome : '');
+  document.getElementById('selo').textContent = TELAS[q].nome +
+    (modo === 'ambos' ? (troca === 'volta' ? '  ·  rodando tudo, depois: ' : '  ·  depois: ') + TELAS[q === 'plan' ? 'conf' : 'plan'].nome : '');
 }
 function tique(){
   if(modo !== 'ambos'){ document.getElementById('prog').style.width = '0%'; return; }
+  if(troca === 'volta'){
+    /* troca quando o painel avisa que rodou tudo; trava de segurança: 4 minutos */
+    const seg2 = (Date.now() - ultTroca) / 1000;
+    document.getElementById('prog').style.width = Math.min(100, seg2 / 240 * 100) + '%';
+    if(seg2 >= 240){ resto = seg; mostrar(atual === 'plan' ? 'conf' : 'plan'); }
+    return;
+  }
   resto--;
   document.getElementById('prog').style.width = Math.max(0, 100 - (resto / seg) * 100) + '%';
   if(resto <= 0){ resto = seg; mostrar(atual === 'plan' ? 'conf' : 'plan'); }
 }
+/* o painel de dentro avisa: "rodei tudo" — aí troca */
+window.addEventListener('message', e=>{
+  const d = e.data || {};
+  if(d.plenartTV !== 'ciclo' || modo !== 'ambos' || troca !== 'volta') return;
+  const doAtivo = (atual === 'plan' && d.de === 'planejamento') || (atual === 'conf' && d.de === 'conferencia');
+  if(!doAtivo) return;
+  if(Date.now() - ultTroca < 12000) return;   /* acabou de entrar: deixa aparecer */
+  mostrar(atual === 'plan' ? 'conf' : 'plan');
+});
 function aplicar(){
   if(modo === 'plan') mostrar('plan');
   else if(modo === 'conf') mostrar('conf');
@@ -80,14 +105,31 @@ timer = setInterval(tique, 1000);
 
 /* ===== ajustes ===== */
 function pintar(){
-  document.getElementById('l-temp').innerHTML = TEMPOS.map(t=>
-    '<button class="'+(t === seg ? 'on' : '')+'" onclick="setSeg('+t+')">'+t+' s</button>').join('');
+  document.getElementById('l-temp').innerHTML =
+    '<button class="'+(troca === 'volta' ? 'on' : '')+'" onclick="setVolta()" title="Deixa cada painel rodar todas as listas e telas até o fim, e só então troca">🔁 Rodar tudo e trocar</button>'+
+    TEMPOS.map(t=>'<button class="'+(troca === 'tempo' && t === seg ? 'on' : '')+'" onclick="setSeg('+t+')">'+t+' s</button>').join('');
   document.getElementById('l-modo').innerHTML = [['ambos','🔁 Os dois, revezando'],['plan','📋 Só Planejamento'],['conf','📦 Só Conferência']].map(m=>
     '<button class="'+(m[0] === modo ? 'on' : '')+'" onclick="setModo(\''+m[0]+'\')">'+m[1]+'</button>').join('');
 }
-function setSeg(t){ seg = t; resto = t; try{ localStorage.setItem('tvr:seg', t); }catch(e){} pintar(); }
+function setSeg(t){ seg = t; resto = t; troca = 'tempo'; try{ localStorage.setItem('tvr:seg', t); localStorage.setItem('tvr:troca', 'tempo'); }catch(e){} ultTroca = Date.now(); pintar(); }
+function setVolta(){ troca = 'volta'; try{ localStorage.setItem('tvr:troca', 'volta'); }catch(e){} ultTroca = Date.now(); pintar(); }
 function setModo(m){ modo = m; try{ localStorage.setItem('tvr:modo', m); }catch(e){} aplicar(); }
-document.getElementById('pega').addEventListener('click', ()=>document.getElementById('cfg').classList.toggle('on'));
+document.getElementById('pega').addEventListener('click', ()=>{ telaCheia(); document.getElementById('cfg').classList.toggle('on'); });
+/* ===== tela cheia + não deixar a TV dormir ===== */
+let tvrWake = null;
+function telaCheia(){
+  try{ if(!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
+  try{ if(navigator.wakeLock && !tvrWake) navigator.wakeLock.request('screen').then(w=>{ tvrWake = w; }).catch(()=>{}); }catch(e){}
+}
+document.getElementById('entra').addEventListener('click', ()=>{
+  telaCheia();
+  document.getElementById('entra').style.display = 'none';
+});
+/* tenta sozinho ao abrir; se o navegador deixar (modo quiosque), nem mostra o botão */
+telaCheia();
+setTimeout(()=>{ if(document.fullscreenElement) document.getElementById('entra').style.display = 'none'; }, 800);
+/* se sair da tela cheia sem querer, um toque na tela já volta (está no clique do pega) */
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && tvrWake === null) telaCheia(); });
 /* de madrugada, recarrega os painéis uma vez por dia (TV ligada direto não acumula memória) */
 setInterval(()=>{ const h = new Date(); if(h.getHours() === 4 && h.getMinutes() === 0) location.reload(); }, 60000);
 aplicar();
