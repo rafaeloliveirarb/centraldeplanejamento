@@ -2126,7 +2126,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '10/12 13:55';
+const VERSAO = '10/12 14:25';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -17605,6 +17605,71 @@ function escolherTV(){
 function abrirRodizioTV(){
   window.open('https://centraldeplanejamento.vercel.app/tv-rodizio.html', '_blank');
 }
+/* ===== an\u00fancio de voz na TV: carregamentos e descarregamentos de hoje ===== */
+let tvVoz = null;
+function tvVozOn(){ try{ return localStorage.getItem('cpl:tvVoz') === 'sim'; }catch(e){ return false; } }
+function _vozPlaca(p){ return String(p||'').replace(/[^A-Za-z0-9]/g,'').split('').join(' '); }
+function _vozHora(h){ const m = String(h||'').match(/^(\d{1,2}):(\d{2})/); if(!m) return String(h||''); return (+m[1]) + (m[2] === '00' ? ' horas' : ' e ' + (+m[2])); }
+function textoVozTV(){
+  let d; try{ d = tvLogDados(); }catch(e){ return ''; }
+  const linha = r => {
+    try{
+      const v = r.x.v; let t = (v.tipo || 'caminh\u00e3o') + ', placa ' + _vozPlaca(v.placa);
+      if(r.x.motorista) t += ', motorista ' + r.x.motorista;
+      t += '. Evento ' + nomeTV(r.o.ev.nome);
+      if(r.o.ev.cidade && r.o.ev.cidade !== '\u2014') t += ', em ' + r.o.ev.cidade;
+      if(r.saida) t += '. Sa\u00edda \u00e0s ' + _vozHora(r.saida);
+      return t + '.';
+    }catch(e){ return ''; }
+  };
+  const mont = d.saem.filter(r=>r.o.fase !== 'desm').map(linha).filter(Boolean);
+  const desm = d.saem.filter(r=>r.o.fase === 'desm').map(linha).filter(Boolean);
+  const carga = [];
+  (d.carregar || []).forEach(c=>{
+    try{
+      if(!c.x || !c.x.v) return;
+      carga.push((c.x.v.tipo || 'caminh\u00e3o') + ', placa ' + _vozPlaca(c.x.v.placa) + ', para o evento ' + nomeTV(c.o.ev.nome) + ', que sai ' + (c.D === somaDiaISO(HOJE,1) ? 'amanh\u00e3' : 'dia ' + fmtD(c.D).slice(0,5)) + '.');
+    }catch(e){}
+  });
+  const parte = [];
+  if(mont.length)  parte.push('Carregamentos de hoje. ' + mont.join(' '));
+  if(carga.length) parte.push('Carregar hoje no galp\u00e3o. ' + carga.join(' '));
+  if(desm.length)  parte.push('Descarregamentos. Caminh\u00f5es que buscam material hoje. ' + desm.join(' '));
+  if(!parte.length) return '';
+  return 'Aten\u00e7\u00e3o, equipe. ' + parte.join(' ');
+}
+function falarTV(){
+  if(!tvVozOn()) return;
+  const txt = textoVozTV(); if(!txt) return;
+  /* dentro do rod\u00edzio: quem fala \u00e9 a p\u00e1gina de fora (ela tem permiss\u00e3o de \u00e1udio do toque) */
+  try{ if(window.parent !== window){ window.parent.postMessage({plenartTV:'falar', texto: txt}, '*'); return; } }catch(e){}
+  try{
+    if(!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = 'pt-BR'; u.rate = 0.95;
+    try{ const v = speechSynthesis.getVoices().find(v2=>String(v2.lang).toLowerCase().startsWith('pt')); if(v) u.voice = v; }catch(e){}
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function toggleVozTV(){
+  const liga = !tvVozOn();
+  try{ localStorage.setItem('cpl:tvVoz', liga ? 'sim' : 'nao'); }catch(e){}
+  pintarBtnVoz();
+  if(liga) falarTV();
+  else { try{ speechSynthesis.cancel(); }catch(e){} try{ if(window.parent !== window) window.parent.postMessage({plenartTV:'calar'}, '*'); }catch(e){} }
+}
+function pintarBtnVoz(){ const b = document.getElementById('tv-btn-voz'); if(b) b.textContent = tvVozOn() ? '\ud83d\udd0a voz: ligada' : '\ud83d\udd07 voz: desligada'; }
+/* o tv-rodizio avisa quando este painel entra na tela: recomeça a volta do zero */
+if(typeof window !== 'undefined') window.addEventListener('message', e=>{
+  const d = e.data || {};
+  if(d.plenartTV !== 'recomeca') return;
+  try{
+    document.querySelectorAll('#tv .tv-lista, #tv #tv-log').forEach(el=>{ el._pos = 0; el._fez = false; el._volta = false; el._pausa = Date.now() + 4000; el.scrollTop = 0; });
+    window.__tvCicloT = Date.now();
+    if(typeof tvMostrarCards === 'function'){ tvMostrarCards(); clearTimeout(tvCarrossel); tvCarrossel = setTimeout(tvAlternar, 40000); }
+  }catch(e2){}
+});
 function abrirTV(){
   document.getElementById('tv').classList.add('on');
   try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
@@ -17616,6 +17681,9 @@ function abrirTV(){
   clearInterval(tvRola); tvRola = setInterval(rolarTV, 40);
   tvMostrarCards(); clearTimeout(tvCarrossel); tvCarrossel = setTimeout(tvAlternar, 40000);
   { const b = document.getElementById('tv-btn-mapa'); if(b) b.textContent = CONFIG.tvMapa === 'nao' ? '🗺 mapa: desligado' : '🗺 mapa: ligado'; }
+  pintarBtnVoz();
+  clearInterval(tvVoz); tvVoz = setInterval(falarTV, 30*60*1000);
+  setTimeout(falarTV, 12000);
   carregarLeaflet().catch(()=>{});
   try{ if(location.hash !== '#tv') history.replaceState(null, '', '#tv'); }catch(e){}
 }
@@ -17623,6 +17691,7 @@ function fecharTV(){
   const t = document.getElementById('tv'); if(!t || !t.classList.contains('on')) return;
   t.classList.remove('on');
   clearInterval(tvTimer); clearInterval(tvRelogio); clearInterval(tvRola); clearInterval(tvNuvem); clearTimeout(tvCarrossel); clearTimeout(TV_AL_T);
+  clearInterval(tvVoz); try{ speechSynthesis.cancel(); }catch(e){}
   try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){}
   try{ if(tvWake) tvWake.release(); }catch(e){}
   try{ if(location.hash === '#tv') history.replaceState(null, '', location.pathname + location.search); }catch(e){}
@@ -18555,7 +18624,7 @@ async function salvar(){
 </script>
 <div id="tv" ondblclick="fecharTV()">
   <button class="tv-x" onclick="fecharTV()" title="Sair (Esc)">✕</button>
-  <div class="tv-top"><span id="tv-logo"></span><div class="tv-tit" id="tv-tit"></div><div class="tv-contagem" id="tv-contagem"></div><button id="tv-btn-mapa" onclick="toggleMapaTV()" style="border:1px solid #3a4a8a;background:#1a2550;color:#c9d2ee;border-radius:10px;padding:6px 12px;font:600 13px Segoe UI,Arial;cursor:pointer"></button><div class="tv-rel" id="tv-rel"></div></div>
+  <div class="tv-top"><span id="tv-logo"></span><div class="tv-tit" id="tv-tit"></div><div class="tv-contagem" id="tv-contagem"></div><button id="tv-btn-mapa" onclick="toggleMapaTV()" style="border:1px solid #3a4a8a;background:#1a2550;color:#c9d2ee;border-radius:10px;padding:6px 12px;font:600 13px Segoe UI,Arial;cursor:pointer"></button><button id="tv-btn-voz" onclick="toggleVozTV()" title="Anuncia em voz alta os carregamentos e descarregamentos de hoje, de meia em meia hora" style="border:1px solid #3a4a8a;background:#1a2550;color:#c9d2ee;border-radius:10px;padding:6px 12px;font:600 13px Segoe UI,Arial;cursor:pointer"></button><div class="tv-rel" id="tv-rel"></div></div>
   <div class="tv-cols" id="tv-cols"></div>
   <div id="tv-log" style="flex:1;display:none;overflow:auto;min-height:0;padding:18px 30px;color:#fff"></div>
   <div id="tv-mapa-box" style="flex:1;position:relative;display:none;min-height:0">

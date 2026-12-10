@@ -12,8 +12,6 @@
   #pega{position:fixed;inset:0;z-index:40}
   /* barrinha de progresso embaixo */
   #prog{position:fixed;left:0;bottom:0;height:5px;background:#f0851e;width:0%;z-index:50;transition:width .5s linear}
-  #selo{position:fixed;right:14px;bottom:12px;z-index:50;background:rgba(15,23,51,.85);border:1px solid #2c3a6e;color:#cdd8f5;
-        font-size:13px;font-weight:700;border-radius:9px;padding:6px 12px;letter-spacing:.3px}
   /* painel de ajustes (toque/clique na tela) */
   #cfg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100;background:#16234b;border:1px solid #2c3a6e;
        border-radius:16px;padding:22px 26px;color:#fff;display:none;min-width:320px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -34,7 +32,6 @@
 <iframe id="fB" src=""></iframe>
 <div id="pega"></div>
 <div id="prog"></div>
-<div id="selo">…</div>
 <div id="entra"><button>📺 TOCAR PARA TELA CHEIA<small>a TV começa a rodar sozinha</small></button></div>
 <div id="cfg">
   <h2>📺 TV do galpão — rodízio</h2>
@@ -58,6 +55,7 @@ try{
   troca =   localStorage.getItem('tvr:troca') || 'volta';
 }catch(e){}
 let ultTroca = Date.now();
+const sabeAvisar = {plan: false, conf: false};
 
 const fA = document.getElementById('fA'), fB = document.getElementById('fB');
 fA.src = TELAS.plan.url;
@@ -69,16 +67,18 @@ function mostrar(q){
   ultTroca = Date.now();
   fA.classList.toggle('on', q === 'plan');
   fB.classList.toggle('on', q === 'conf');
-  document.getElementById('selo').textContent = TELAS[q].nome +
-    (modo === 'ambos' ? (troca === 'volta' ? '  ·  rodando tudo, depois: ' : '  ·  depois: ') + TELAS[q === 'plan' ? 'conf' : 'plan'].nome : '');
+  /* quem entrou na tela recomeça a volta do zero (senão termina no meio e troca cedo demais) */
+  try{ (q === 'plan' ? fA : fB).contentWindow.postMessage({plenartTV:'recomeca'}, '*'); }catch(e){}
 }
 function tique(){
   if(modo !== 'ambos'){ document.getElementById('prog').style.width = '0%'; return; }
   if(troca === 'volta'){
-    /* troca quando o painel avisa que rodou tudo; trava de segurança: 4 minutos */
+    /* troca quando o painel avisa que rodou tudo; trava de segurança: 4 minutos
+       (ou 100 segundos se esse painel nunca avisou — versão antiga no ar) */
+    const lim = sabeAvisar[atual] ? 240 : 100;
     const seg2 = (Date.now() - ultTroca) / 1000;
-    document.getElementById('prog').style.width = Math.min(100, seg2 / 240 * 100) + '%';
-    if(seg2 >= 240){ resto = seg; mostrar(atual === 'plan' ? 'conf' : 'plan'); }
+    document.getElementById('prog').style.width = Math.min(100, seg2 / lim * 100) + '%';
+    if(seg2 >= lim){ resto = seg; mostrar(atual === 'plan' ? 'conf' : 'plan'); }
     return;
   }
   resto--;
@@ -88,7 +88,22 @@ function tique(){
 /* o painel de dentro avisa: "rodei tudo" — aí troca */
 window.addEventListener('message', e=>{
   const d = e.data || {};
-  if(d.plenartTV !== 'ciclo' || modo !== 'ambos' || troca !== 'volta') return;
+  /* anúncio de voz vindo do painel de dentro */
+  if(d.plenartTV === 'falar' && d.texto){
+    try{
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(d.texto).slice(0, 3000));
+      u.lang = 'pt-BR'; u.rate = 0.95;
+      try{ const v = speechSynthesis.getVoices().find(v2=>String(v2.lang).toLowerCase().startsWith('pt')); if(v) u.voice = v; }catch(e2){}
+      speechSynthesis.speak(u);
+    }catch(e2){}
+    return;
+  }
+  if(d.plenartTV === 'calar'){ try{ speechSynthesis.cancel(); }catch(e2){} return; }
+  if(d.plenartTV !== 'ciclo') return;
+  if(d.de === 'planejamento') sabeAvisar.plan = true;
+  if(d.de === 'conferencia') sabeAvisar.conf = true;
+  if(modo !== 'ambos' || troca !== 'volta') return;
   const doAtivo = (atual === 'plan' && d.de === 'planejamento') || (atual === 'conf' && d.de === 'conferencia');
   if(!doAtivo) return;
   if(Date.now() - ultTroca < 12000) return;   /* acabou de entrar: deixa aparecer */
