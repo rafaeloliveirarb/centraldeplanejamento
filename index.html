@@ -634,40 +634,18 @@ details.lgbox[open] summary h3::before{content:'▾ '}
       <button class="pill" id="btn-pend" onclick="abrirPendencias()" title="Tudo o que precisa de ação, do mais urgente para o menos">🚨 Pendências</button>
       <button class="pill" id="btn-risco" onclick="abrirRisco()" title="Eventos com alguma seção no vermelho, do mais perto para o mais longe">⚠️ Em risco</button>
       <button class="pill" id="btn-filtros" onclick="toggleFiltros()" title="Fase, semáforo, ordem, datas e mais filtros">🔍 Filtros ▾</button>
-      <div class="mais-wrap">
-        <button class="pill" onclick="toggleTelas(event)" title="Mapas, linha do tempo, jornada e as outras telas">🧭 Telas ▾</button>
-        <div class="menu-mais" id="menu-telas" onclick="fecharTelas()">
-          <button onclick="abrirAmanha()">🌙 Amanhã<small>o que sai amanhã: caminhões, motoristas e equipes</small></button>
-          <button onclick="abrirIAPreencher()">🤖 IA preencher<small>a IA preenche equipe, produtor, caminhão e motorista</small></button>
-          <button onclick="abrirPorFase()">🗂 Por fase<small>eventos em colunas pela fase do Pipefy</small></button>
-          <button onclick="abrirMapa()">🗺 Mapa<small>os eventos no mapa, com a cor do semáforo</small></button>
-          <button onclick="abrirLinha()">🗓 Linha do tempo<small>cada evento numa barra, dia a dia</small></button>
-          <button onclick="abrirSetor()">👤 Por setor<small>o que cada setor tem para resolver</small></button>
-          <button id="btn-jornada" onclick="abrirJornada()">😴 Jornada<small>dias seguidos, folgas e km dos motoristas</small></button>
-          <button onclick="abrirBase()">🏠 Serviço na base<small>equipe ou pessoas trabalhando no galpão</small></button>
-          <button onclick="abrirSemana()">📊 Semana<small>resumo da semana para a diretoria</small></button>
-        </div>
-      </div>
+      <button class="pill" onclick="abrirBase()" title="Equipe ou pessoas trabalhando no galpão — manutenção, lonas, organização">🏠 Serviço na base</button>
 <div class="mais-wrap">
         <button class="pill" onclick="toggleMais(event)" title="Outras ferramentas">☰ Mais ▾</button>
         <div class="menu-mais" id="menu-mais" onclick="fecharMais()">
           <button onclick="toggleEscuro()">🌙 Modo escuro<small>liga e desliga neste aparelho</small></button>
           <button onclick="abrirTV()">📺 Operações externas<small>tela grande para a TV: o que está na rua hoje e nos próximos dias</small></button>
           <button onclick="abrirLixeira()">🗑 Lixeira<small>eventos excluídos — traga de volta com um clique</small></button>
-          <button onclick="abrirTerc()">🤝 Terceirizados do mês<small>equipe de fora, frete e locação — por evento e fornecedor</small></button>
-          <button id="btn-meu" onclick="abrirMeuDia()">🙋 Meu dia<small>seus eventos, lembretes e pendências</small></button>
-          <button onclick="abrirAgenda()">👤 Agenda<small>o mês de uma pessoa e quem está livre</small></button>
-          <button onclick="abrirDiarias()">🧾 Fechamento de diárias<small>dias, faltas e manutenção no mês</small></button>
-          <button onclick="abrirBuscaEstr()">🔎 Estruturas<small>em quais eventos está uma estrutura</small></button>
-          <button onclick="abrirPico()">📈 Previsão de pico<small>onde vai faltar equipe ou caminhão</small></button>
           <button onclick="relatorioOps()">🖨 Relatório de operações<small>montagens e desmontagens do período</small></button>
-          <button onclick="sincronizarAgenda()">📋 Sincronizar agenda<small>a agenda já se atualiza sozinha</small></button>
-          <button onclick="redistribuirProdutores()">⚖ Redistribuir produtores<small>solta os fixados e a IA sugere de novo</small></button>
           <button onclick="abrirPuxarCard()">📥 Puxar card do Pipefy<small>pelo número do card — de qualquer fase</small></button>
           <button onclick="abrirLote()">📥 Importar planilha / XML<small>só acrescenta eventos novos</small></button>
           <button onclick="exportarBackup()">💾 Backup<small>baixa o quadro inteiro num arquivo</small></button>
           <button onclick="abrirCofre()">🗄 Cofre — 30 dias<small>a Central guarda uma cópia por dia; volte como estava</small></button>
-          <button onclick="copiarLinkConsulta()">👁 Link de consulta<small>só visualização — pra produtor e escritório</small></button>
         </div>
       </div>
     <span id="pend-topo"></span><button class="btn-orange" onclick="abrirNovo()">+ Novo evento</button></div>
@@ -686,8 +664,8 @@ details.lgbox[open] summary h3::before{content:'▾ '}
           <option value="verde">🟢 Tudo pronto</option>
         </optgroup>
         <optgroup label="Seção no vermelho">
-          <option value="sec:datas">🔴 DATAS</option><option value="sec:equipes">🔴 EQUIPES</option><option value="sec:caminhoes">🔴 CAMINHÕES</option><option value="sec:estruturas">🔴 ESTRUTURAS</option>
-          <option value="sec:checklist">🔴 CHECKLIST</option><option value="sec:riscos">🔴 RISCOS</option><option value="sec:producao">🔴 PRODUÇÃO</option><option value="sec:compras">🔴 COMPRAS</option>
+          <option value="sec:datas">🔴 DATAS</option><option value="sec:equipes">🔴 EQUIPES</option><option value="sec:caminhoes">🔴 CAMINHÕES</option>
+          <option value="sec:checklist">🔴 CHECKLIST</option><option value="sec:producao">🔴 PRODUÇÃO</option><option value="sec:compras">🔴 COMPRAS</option>
         </optgroup>
         <optgroup label="Tipo">
           <option value="eqnossa">🏠 Equipe nossa</option><option value="eqterc">🤝 Equipe terceirizada</option>
@@ -2137,7 +2115,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '08/12 15:10';
+const VERSAO = '09/12 15:25';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9010,6 +8988,7 @@ function logItensDia(D){
     const it = {parada:p, ev: evV || {id:'pa:'+p.id, nome:p.titulo}, f: p.evFase || 'mont', x:{v:p.v}, tipo: p.dia === D ? 'viagem' : 'fica', D};
     if(String(p.v).startsWith('cav:')){ const cid = String(p.v).slice(4); (cs[cid] = cs[cid] || []).push(it); }
     else (vs[p.v] = vs[p.v] || []).push(it);
+    if(p.motorista) (ms[p.motorista] = ms[p.motorista] || []).push(it);
   });
   motoristas.forEach(m=>{ const s = motoristaNaBase(m.nome, D); if(s) (ms[m.nome] = ms[m.nome] || []).push({tipo:'base', s, D}); });
   return {vs, ms, cs};
@@ -9541,7 +9520,7 @@ function blocoParadasEv(ev){
     '</div>'+
     (L.length ? '<div style="margin-top:6px">'+L.map(p=>{ const v = veicParada(p.v);
       return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;padding:5px 0;border-top:1px solid #e8e2f8">'+
-        '<b style="color:#5b3fa8;flex:1;min-width:150px">📦 '+_lgEsc(p.titulo)+'</b>'+
+        '<b style="color:#5b3fa8;flex:1;min-width:150px">📦 '+_lgEsc(p.titulo)+(p.motorista ? ' <span style="font-weight:600;color:var(--ink2)">· 🧑‍✈️ '+_lgEsc(p.motorista)+'</span>' : '')+'</b>'+
         '<span class="tag" style="color:'+(p.evFase==='desm'?'#a86412':'#1c4fa0')+'">'+(p.evFase==='desm'?'📤 desmontagem':'🔨 montagem')+'</span>'+
         '<span style="color:var(--muted)">🚚 '+_lgEsc(v ? v.tipo+' '+v.placa : '—')+' · 📅 '+fmtD(p.dia).slice(0,5)+(p.hora?' · 🕐 '+p.hora:'')+'</span>'+
         (p.local ? '<span style="color:var(--muted)">📍 '+_lgEsc(p.local)+'</span>' : '')+
@@ -9603,6 +9582,12 @@ function eventosParaVincular(D){
   });
   return out.sort((a,b)=>a.dif - b.dif || a.dia.localeCompare(b.dia));
 }
+function abrirCavSolo(evId){
+  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
+  const c = listaCavalos()[0]; if(!c) return toast('Cadastre um cavalo primeiro (aba Caminhões).');
+  abrirParadaAvulsa('cav:' + c.id, dia(ev.mont) || HOJE, null, {id: ev.id, fase:'mont'});
+  setTimeout(()=>{ try{ const t = document.getElementById('pa-tit'); if(t && !t.value){ t.value = 'Apoio no evento (sem carreta)'; t.select(); } }catch(e){} }, 60);
+}
 function abrirParadaAvulsa(vid, D, pid, evFixo){
   const p = pid ? (CONFIG.paradas||[]).find(z=>z.id===pid) : null;
   const inp = 'border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;font-size:13px';
@@ -9617,6 +9602,9 @@ function abrirParadaAvulsa(vid, D, pid, evFixo){
         '</select></div>'+
       '<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Dia</label><input type="date" id="pa-d" value="'+(p ? p.dia : (D || HOJE))+'" style="'+inp+'"></div>'+
       '<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Hora</label><input type="time" id="pa-h" value="'+(p && p.hora ? p.hora : '')+'" style="'+inp+'"></div>'+
+      '<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Motorista (opcional)</label>'+
+        '<select id="pa-mot" style="'+inp+';min-width:150px"><option value="">— sem motorista —</option>'+
+          motoristas.map(m=>'<option '+((p && p.motorista)===m.nome?'selected':'')+'>'+_lgEsc(m.nome)+'</option>').join('')+'</select></div>'+
     '</div>'+
     '<div style="margin-top:12px"><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Local / endereço (opcional)</label>'+
       '<input id="pa-loc" value="'+_lgEsc(p ? p.local||'' : '').replace(/"/g,'&quot;')+'" placeholder="ex.: Av. Brasil 1200, Penha" style="width:100%;'+inp+'"></div>'+
@@ -9687,7 +9675,7 @@ function salvarParadaAvulsa(pid){
   const g = i => String((document.getElementById(i)||{}).value || '').trim();
   const tit = g('pa-tit'); if(!tit) return toast('Escreva o que o caminhão vai fazer.');
   const vinc = String((document.getElementById('pa-ev')||{}).value || '').split('|');
-  const dados = {v: g('pa-v'), dia: g('pa-d') || HOJE, hora: g('pa-h') || null, titulo: tit.slice(0,90), local: g('pa-loc').slice(0,140) || null, obs: g('pa-obs').slice(0,140) || null,
+  const dados = {v: g('pa-v'), dia: g('pa-d') || HOJE, hora: g('pa-h') || null, motorista: g('pa-mot') || null, titulo: tit.slice(0,90), local: g('pa-loc').slice(0,140) || null, obs: g('pa-obs').slice(0,140) || null,
     ev: vinc[0] || null, evFase: vinc[0] ? (vinc[1] || 'mont') : null,
     fica: (document.getElementById('pa-fica')||{}).checked ? (g('pa-fica-ate') || g('pa-d') || HOJE) : null};
   if(dados.fica && dados.fica < dados.dia) dados.fica = dados.dia;
@@ -9732,7 +9720,7 @@ function roteirosDoDia(D){
     const v = veicParada(p.v); if(!v) return;
     const evV = p.ev ? eventos.find(z=>z.id===p.ev) : null;
     (porV[v.id] = porV[v.id] || {v, paradas: []}).paradas.push({
-      extra: true, id: p.id, titulo: p.titulo, local: p.local || '', obs: p.obs || '',
+      extra: true, id: p.id, titulo: p.titulo, local: p.local || '', obs: p.obs || '', mot: p.motorista || null,
       ev: evV || null, evFase: p.evFase || null, ficaAte: (p.fica && p.fica >= D) ? p.fica : null,
       fase: 'extra', hora: p.hora || null, sai: p.hora || '', sug: '', chega: '',
       jaLocal: false, motorista: null, fica: null, manut: false, editavel: false});
@@ -9837,7 +9825,7 @@ function htmlRoteiros(){
       if(p.extra){
         return '<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;background:#f6f1ff;border:1px solid #cdbcf2;border-radius:9px;padding:5px 9px">'+
           (varias ? '<b style="color:#6b4bb5">'+(k+1)+'º</b>'+setasOrd(p, k) : '')+
-          '<b style="color:#5b3fa8">📦 '+_lgEsc(p.titulo)+'</b>'+
+          '<b style="color:#5b3fa8">📦 '+_lgEsc(p.titulo)+'</b>'+(p.mot ? '<span style="font-size:12px;color:var(--ink2);font-weight:700">🧑‍✈️ '+_lgEsc(p.mot)+'</span>' : '')+
           (p.ev ? '<a href="#" onclick="event.preventDefault();verEvento(\''+p.ev.id+'\')" style="font-size:11.5px;font-weight:700;color:#1c4fa0" title="Parada ligada a este evento">🔗 '+(p.evFase==='desm'?'📤':'🔨')+' '+_lgEsc(p.ev.nome.length>26 ? p.ev.nome.slice(0,25)+'…' : p.ev.nome)+'</a>' : '')+
           (p.local ? '<small style="color:var(--muted)">📍 '+_lgEsc(p.local)+'</small>' : '')+
           (p.ficaAte ? '<small style="color:#1c4fa0;font-weight:700">🅿️ fica até '+fmtD(p.ficaAte).slice(0,5)+'</small>' : '')+
@@ -11035,6 +11023,7 @@ function verEventoCompleto(id){
 
     '<div class="sec" id="sec-caminhoes"><h4>'+dotSec(ev,'caminhoes')+' 🚚 CAMINHÕES'+
       ((ev.veiculos && ev.veiculos.length) ? ' <button class="mini" style="margin-left:8px;text-transform:none;letter-spacing:0" title="Tira a escolha dos caminhões da montagem — o card e a TV voltam a mostrar A DEFINIR" onclick="quickCaminhao(\''+ev.id+'\',\'__limpar\');verEvento(\''+ev.id+'\')">↺ A definir (tirar a escolha)</button>' : '')+
+      (listaCavalos().length ? ' <button class="mini" style="margin-left:6px;text-transform:none;letter-spacing:0;color:#5b3fa8;border-color:#cdbcf2" title="Manda um cavalo sozinho, sem carreta — buscar carreta, puxar prancha, apoio" onclick="abrirCavSolo(\''+ev.id+'\')">➕ 🚛 Cavalo sem carreta</button>' : '')+
       '</h4>'+
       '<label style="display:flex;gap:7px;align-items:center;font-size:13px;cursor:pointer;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px;'+(ev.semCaminhao?'border-color:#1c4fa0;color:#1c4fa0;font-weight:700':'')+'" title="Serviço que vai só com os montadores — a Central para de cobrar caminhão e não reserva nenhum">'+
         '<input type="checkbox" '+(ev.semCaminhao?'checked':'')+' onchange="setSemCaminhao(\''+ev.id+'\',this.checked)">🚫 Sem caminhão — vai só a equipe</label>'+
@@ -11042,9 +11031,7 @@ function verEventoCompleto(id){
       (ev.semCaminhao ? '' : '<div style="font-size:12.5px;color:var(--muted);margin:10px 0">Próprio ou agregado: escolha na frota (o agregado já vem marcado no cadastro). Caminhão de fora (frete fechado por viagem): escolha 🚛 FRETE na lista de veículos e coloque a placa e o freteiro.</div>')+
       '<div class="info">'+
       '<div><i>Veículo no local</i><b>'+(ev.permanece?'Permanece até a desmontagem':(txtFica(ev) ? '<span style="color:#1c4fa0">'+txtFica(ev)+'</span>' : 'Retorna ao galpão'))+'</b></div>'+
-      '<div style="grid-column:1/-1"><i>🕐 Hora de saída do galpão</i>'+blocoSaida(ev)+'</div>'+
       blocoTransito(ev)+
-      '<div style="grid-column:1/-1"><i>⛽ Custo da viagem</i>'+blocoCusto(ev)+'</div>'+
       '</div>'+
       '<div class="fgrid">'+
 
@@ -11070,20 +11057,8 @@ function verEventoCompleto(id){
     blocoJuntarEv(ev)+blocoPermanencia(ev)+''+
     '</div>'+
   
-    '<div class="sec" id="sec-estruturas"><h4 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+dotSec(ev,'estruturas')+' 🏗 ESTRUTURAS DO EVENTO <span style="font-weight:500;color:var(--muted);font-size:12px;text-transform:none;letter-spacing:0">o que vai ser montado, como está na OS</span>'+
-      '<span style="flex:1"></span><button class="mini" style="font-weight:600" onclick="abrirCrono(\''+ev.id+'\')">📋 Cronograma de montagem</button>'+'</h4>'+
-      ((ev.estruturas||[]).length
-        ? (ev.estruturas||[]).map((e2,ix)=>'<div class="row"><span style="flex:1">'+String(e2).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>'+
-            '<button class="mini danger" onclick="removerEstrutura(\''+ev.id+'\','+ix+')">✕</button></div>').join('')
-        : '<div style="font-size:12.5px;color:var(--muted);margin:4px 0 8px">Nada lançado — use o 📄 Ler material da OS ou escreva abaixo.</div>')+
-      '<div style="display:flex;gap:8px;margin-top:10px">'+
-        '<input id="estr-nova" placeholder="ex.: 01 PÓRTICO 8,80x2,60x5,60h COM TESTEIRA" style="flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;font-size:13px" onkeydown="if(event.key===\'Enter\')addEstrutura(\''+ev.id+'\')">'+
-        '<button class="mini" onclick="addEstrutura(\''+ev.id+'\')">+ Adicionar</button>'+
-      '</div>'+
-    '</div>'+
-
-    
     '<div class="sec" id="sec-checklist"><h4 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+dotSec(ev,'checklist')+' ✅ CHECKLIST DO MATERIAL <span style="font-weight:500;color:var(--muted);font-size:12px;text-transform:none;letter-spacing:0">nosso ou terceirizado — clique na etiqueta do item para alternar</span>'+
+      '<button class="mini" style="font-weight:600" onclick="abrirCrono(\''+ev.id+'\')">📋 Cronograma de montagem</button>'+
       '<button class="mini" style="font-weight:600" onclick="abrirOS(\''+ev.id+'\')" title="Cole o texto da OS e a lista de material entra sozinha, casada com o catálogo">📄 Ler material da OS</button>'+
       '<button class="mini" style="font-weight:600" onclick="abrirImpQuant(\''+ev.id+'\')" title="Cole o Total de peças que sai do quantificador — os itens entram no evento com o mesmo nome, e nomes iguais somam">📥 Colar da quantificação</button>'+
       '<button class="mini" style="font-weight:600" onclick="imprimirChecklist(\''+ev.id+'\')" title="Imprime o checklist separado em NOSSO e TERCEIRIZADO">🖨 Imprimir</button></h4>'+
@@ -11100,16 +11075,9 @@ function verEventoCompleto(id){
     '</div>'+
 
     
-    '<div class="sec" id="sec-riscos"><h4>'+dotSec(ev,'riscos')+' ⚠️ RISCOS</h4>'+alertas+
+    '<div class="sec" id="sec-riscos"><h4>'+dotSec(ev,'riscos')+' 🌦 TEMPO E DIAS FORA</h4>'+
       '<div class="info" style="margin-top:10px">'+'<div style="grid-column:1/-1"><i>🌦 Previsão do tempo nos dias de trabalho</i>'+blocoClima(ev)+'</div>'+
       blocoDiasFora(ev)+'</div>'+
-      '<div class="ia">'+
-        '<p><b>EQUIPE</b>'+a.just.equipe+'</p>'+
-        (a.just.produtor ? '<p><b>PRODUTOR</b>'+a.just.produtor+'</p>' : '')+
-        '<p><b>CAMINHÃO</b>'+a.just.veiculo+'</p>'+
-        '<p><b>DISPONIBILIDADE</b>'+a.just.disp+'</p>'+
-        '<p><b>CONFIANÇA</b>'+a.confianca+'</p>'+
-      '</div>'+
     '</div>'+
 
     
@@ -11163,8 +11131,8 @@ function verEventoCompleto(id){
 
 /* ===== SEMÁFORO DAS 8 SEÇÕES DO EVENTO =====
    verde = pronto · amarelo = falta detalhe · vermelho = trava a operação */
-const SECOES = [['datas','DATAS'],['equipes','EQUIPES'],['caminhoes','CAMINHÕES'],['estruturas','ESTRUTURAS'],
-  ['checklist','CHECKLIST'],['riscos','RISCOS'],['producao','PRODUÇÃO']];
+const SECOES = [['datas','DATAS'],['equipes','EQUIPES'],['caminhoes','CAMINHÕES'],
+  ['checklist','CHECKLIST'],['riscos','TEMPO'],['producao','PRODUÇÃO']];
 /* o que conta nos ALERTAS (semáforo do card, Em risco, Por setor, filtro): foco em equipes e logística */
 const ALERTA = [['equipes','EQUIPES'],['caminhoes','CAMINHÕES E MOTORISTAS'],['riscos','CONFLITOS'],['nf','NOTA FISCAL']];
 const DONOS_PADRAO = {nf:'Produção', datas:'Comercial', equipes:'Operação', caminhoes:'Logística', estruturas:'Projetos', checklist:'Logística', riscos:'Operação', producao:'Produção', compras:'Compras'};
@@ -17722,7 +17690,7 @@ function paradasTV(D){
     L.map(p=>{
       const v = veicParada(p.v);
       const evV = p.ev ? eventos.find(z=>z.id===p.ev) : null;
-      return '<div class="tv-lin"><b>'+(v ? (v.cavalo?'🚛 ':'')+esc(v.tipo+' '+v.placa) : '🚚')+'</b> → 📦 <b style="color:#d9c8ff">'+esc(p.titulo)+'</b>'+
+      return '<div class="tv-lin"><b>'+(v ? (v.cavalo?'🚛 ':'')+esc(v.tipo+' '+v.placa) : '🚚')+'</b>'+(p.motorista ? ' 🧑‍✈️ <b>'+esc(p.motorista)+'</b>' : '')+' → 📦 <b style="color:#d9c8ff">'+esc(p.titulo)+'</b>'+
         (evV ? ' <span style="opacity:.85">🔗 '+(p.evFase==='desm'?'📤':'🔨')+' '+esc(nomeTV(evV.nome))+'</span>' : '')+
         (p.hora ? ' — <b style="color:#ffb25e">'+p.hora+'</b>' : '')+
         (p.fica ? ' <b style="color:#ffb25e">🅿 fica no local até '+fmtD(p.fica).slice(0,5)+'</b>' : '')+
