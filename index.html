@@ -570,6 +570,9 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{border-color:#9f
 #tv .tv-contagem span b{font-size:24px;color:#ffb25e;margin-right:4px}
 #tv .tv-folgas{padding:8px 30px;background:#121c40;font-size:16px;color:#c9d2ee;border-top:1px solid #26356e}
 #tv .tv-folgas b{color:#fff}
+#tv .tv-basefx-caixa{white-space:nowrap;overflow:hidden;display:block}
+#tv .tv-rolante{display:inline-block;white-space:nowrap;animation:tvFaixaRola linear infinite}
+@keyframes tvFaixaRola{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 #tv .tv-x{position:absolute;top:8px;right:10px;background:transparent;border:0;color:#44507a;font-size:18px;cursor:pointer}
 /* painel de logística */
 .lgres{display:block;width:100%;margin-top:2px;border:1px solid #e4483c;background:#fff;color:#c0392b;font:inherit;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 4px;cursor:pointer}
@@ -610,6 +613,17 @@ details.lgbox[open] summary h3::before{content:'▾ '}
 .lgjun{font-size:12.5px;line-height:1.6;padding:6px 0;border-bottom:1px dashed var(--line)}
 .lgeco{display:inline-block;margin-left:6px;background:#e8f6ee;color:#0f6b3c;border-radius:6px;padding:1px 8px;font-weight:700}
 @keyframes tvPulsa{0%,100%{box-shadow:0 0 0 0 rgba(255,95,82,0)}50%{box-shadow:0 0 0 16px rgba(255,95,82,.30);background:rgba(192,57,43,.5)}}
+/* telas do motorista no telefone: nada de zoom no campo, dedo acerta fácil */
+#mot-chk input, #mot-chk textarea{font-size:16px!important}
+#mot-chk .chk-b{min-height:46px}
+@media (max-width:480px){
+  #mot-chk{padding:14px 12px 120px!important}
+  #mot-chk h1{font-size:22px!important}
+  #mot-chk .chk-linha{padding:12px 0!important}
+  #mot-chk .chk-nome{flex-basis:100%!important;min-width:0!important;font-size:16px!important}
+  #mot-chk .chk-botoes{width:100%;justify-content:flex-start}
+  #mot-chk .chk-b{flex:1;max-width:160px;padding:13px 10px!important}
+}
 .tv-urg{border:2px solid #ff5f52!important;background:rgba(192,57,43,.30)!important;animation:tvPulsa .9s ease 7}
 </style>
 </head>
@@ -2126,7 +2140,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 09:30';
+const VERSAO = '11/12 10:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -5534,9 +5548,14 @@ function etaMot(dados, dest){
    Fica guardado em plan_config na chave  check:<idDoCaminhão>:<quando>  —
    um registro por viagem, para consultar depois caminhão por caminhão. */
 const ITENS_CHECK = [
-  'Pneus e estepe', 'Óleo e água', 'Freios', 'Luzes, setas e ré',
-  'Documento do caminhão (CRLV)', 'Extintor e triângulo', 'Cintas, catracas e cordas',
-  'Lona / baú em ordem', 'Combustível e Arla', 'Lataria (avarias)'
+  'Tacógrafo funcionando (se aplicável)', 'Nível de combustível', 'Nível de óleo do motor',
+  'Água do radiador', 'Fluido de freio', 'Vazamentos aparentes',
+  'Estado dos pneus (calibragem e desgaste)', 'Estepe em condições', 'Macaco e chave de roda',
+  'Triângulo de sinalização', 'Faróis (alto/baixo)', 'Lanternas', 'Luz de freio', 'Setas',
+  'Luz de ré', 'Buzina', 'Cinto de segurança', 'Painel sem luz de alerta',
+  'Limpador de para-brisa', 'Nível da água do limpador', 'Laterais da carroceria firmes',
+  'Travessas e estrutura', 'Estado do assoalho', 'Amarração da carga',
+  'Cordas/cintas em bom estado', 'Distribuição da carga'
 ];
 let CHK_RESUMO = null;   /* vai junto com a localização, para a logística ver na hora */
 /* ===== fotos: o celular já reduz antes de mandar (fica leve até com internet ruim) ===== */
@@ -5894,19 +5913,20 @@ function paginaMotorista(){
       '<div style="font-size:19px;font-weight:800;color:#ffd79a;margin-bottom:4px">🚚 '+esc2(v ? v.tipo+' '+v.placa : '')+'</div>'+
       '<div style="font-size:14px;color:#aab4d4;margin-bottom:14px">Marque <b>PROBLEMA</b> no que não estiver certo. Tudo começa como OK.</div>'+
       ITENS_CHECK.map((n2,k)=>
-        '<div style="display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid #243159">'+
-          '<span style="font-size:17px;flex:1 1 130px;min-width:120px">'+esc2(n2)+'</span>'+
-          '<span style="display:flex;gap:7px;flex-wrap:wrap">'+
+        '<div class="chk-linha" style="display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid #243159">'+
+          '<span class="chk-nome" style="font-size:17px;flex:1 1 130px;min-width:120px">'+esc2(n2)+'</span>'+
+          '<span class="chk-botoes" style="display:flex;gap:7px;flex-wrap:wrap">'+
             '<button type="button" data-k="'+k+'" data-v="ok" class="chk-b" style="padding:11px 15px;font-size:15px;font-weight:800;border:0;border-radius:11px;background:#17a05e;color:#fff">OK</button>'+
             '<button type="button" data-k="'+k+'" data-v="nao" class="chk-b" style="padding:11px 15px;font-size:15px;font-weight:800;border:0;border-radius:11px;background:#2a3663;color:#8f9cc4">PROBLEMA</button>'+
             '<button type="button" data-f="'+k+'" class="chk-f" title="Foto do problema" style="display:none;padding:11px 13px;font-size:15px;font-weight:800;border:0;border-radius:11px;background:#6b4bb5;color:#fff">📷</button>'+
           '</span>'+
+          '<input id="chk-oi-'+k+'" class="chk-oi" data-k="'+k+'" placeholder="observação deste item (o que está errado)" style="display:none;flex-basis:100%;padding:11px 12px;font-size:15px;border-radius:10px;border:1px solid #2f3d6b;background:#182243;color:#fff">'+
           '<div id="chk-fv-'+k+'" style="flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px"></div>'+
         '</div>').join('')+
       '<input id="chk-fin" type="file" accept="image/*" capture="environment" style="position:absolute;left:-9999px;opacity:0">'+
       '<div style="margin-top:16px"><label style="font-size:15px;color:#dfe6ff">🔢 KM do painel</label>'+
         '<input id="chk-km" type="number" inputmode="numeric" placeholder="ex.: 184500" style="width:100%;margin-top:6px;padding:14px;font-size:18px;border-radius:12px;border:1px solid #2f3d6b;background:#182243;color:#fff"></div>'+
-      '<div style="margin-top:14px"><label style="font-size:15px;color:#dfe6ff">📝 Observações (o que achou de errado)</label>'+
+      '<div style="margin-top:14px"><label style="font-size:15px;color:#dfe6ff">📝 Observações / manutenção necessária</label>'+
         '<textarea id="chk-obs" rows="3" placeholder="opcional" style="width:100%;margin-top:6px;padding:14px;font-size:17px;border-radius:12px;border:1px solid #2f3d6b;background:#182243;color:#fff"></textarea></div>'+
       '<div id="chk-st" style="margin-top:12px;font-size:15px;color:#ffb25e"></div>'+
       '<div style="position:fixed;left:0;right:0;bottom:0;padding:12px 16px;background:#0f1733;border-top:1px solid #243159">'+
@@ -5936,7 +5956,8 @@ function paginaMotorista(){
       b.style.background = ligado ? (ok ? '#17a05e' : '#c0392b') : '#2a3663';
       b.style.color = ligado ? '#fff' : '#8f9cc4';
     });
-    o.querySelectorAll('.chk-f').forEach(b=>{ b.style.display = estado[+b.dataset.f] ? 'none' : 'inline-block'; }); };
+    o.querySelectorAll('.chk-f').forEach(b=>{ b.style.display = estado[+b.dataset.f] ? 'none' : 'inline-block'; });
+    o.querySelectorAll('.chk-oi').forEach(c=>{ c.style.display = estado[+c.dataset.k] ? 'none' : 'block'; }); };
     o.querySelectorAll('.chk-b').forEach(b=>b.onclick = ()=>{ estado[+b.dataset.k] = b.dataset.v === 'ok'; pinta();
       const n = estado.filter(x=>!x).length;
       document.getElementById('chk-st').textContent = n ? '⚠ ' + n + ' item(ns) com problema — toque em 📷 e tire foto do que está quebrado.' : '';
@@ -5960,7 +5981,8 @@ function paginaMotorista(){
       const quando = new Date().toISOString();
       const dados = {v: x.v || null, placa: v ? v.placa : null, tipo: v ? v.tipo : null,
         mot: x.motorista || null, ev: evId, evNome: ev.nome, fase, D, i: +i,
-        km, obs, probs, itens: ITENS_CHECK.map((n2,k)=>({n:n2, ok: estado[k]})), quando, fotos: nFotos};
+        km, obs, probs, itens: ITENS_CHECK.map((n2,k)=>{ const oi = String((document.getElementById('chk-oi-'+k)||{}).value||'').trim();
+          return Object.assign({n:n2, ok: estado[k]}, oi && !estado[k] ? {obs: oi.slice(0,140)} : {}); }), quando, fotos: nFotos};
       try{
         const r = await sb.from('plan_config').upsert({chave: 'check:' + (x.v || 'sem-veiculo') + ':' + Date.now(), dados, atualizado_em: quando});
         if(r.error) throw r.error;
@@ -17375,10 +17397,11 @@ async function abrirChecklists(vid){
             (probs.length ? '<span class="tag" style="color:#b0483c;font-weight:800">⚠ '+probs.length+' problema(s)</span>' : '<span class="tag" style="color:#0f8a4d;font-weight:800">✔ tudo certo</span>')+
             '<button class="mini" title="Fotos desta viagem" onclick="abrirFotosViagem(\''+[z.ev, z.fase, z.D, z.i].join('|')+'\',\''+_lgEsc(z.evNome||'').replace(/'/g,'')+'\')">📸'+(z.fotos ? ' '+z.fotos : '')+'</button>'+
           '</div>'+
-          (probs.length ? '<div style="margin-top:6px;font-size:13px;color:#b0483c"><b>'+probs.map(p=>_lgEsc(p)).join(' · ')+'</b></div>' : '')+
+          (probs.length ? '<div style="margin-top:6px;font-size:13px;color:#b0483c"><b>'+
+            ((z.itens||[]).some(it=>!it.ok) ? (z.itens||[]).filter(it=>!it.ok).map(it=>_lgEsc(it.n)+(it.obs ? ' <span style="font-weight:600">— '+_lgEsc(it.obs)+'</span>' : '')).join(' · ') : probs.map(p=>_lgEsc(p)).join(' · '))+'</b></div>' : '')+
           (z.obs ? '<div style="margin-top:5px;font-size:12.5px;color:var(--ink2)">📝 '+_lgEsc(z.obs)+'</div>' : '')+
           '<details style="margin-top:5px"><summary style="font-size:12px;color:var(--muted);cursor:pointer">ver os '+(z.itens||[]).length+' itens</summary>'+
-            '<div style="font-size:12.5px;margin-top:4px">'+(z.itens||[]).map(it=>(it.ok?'✔ ':'✖ ')+_lgEsc(it.n)).join(' · ')+'</div></details>'+
+            '<div style="font-size:12.5px;margin-top:4px">'+(z.itens||[]).map(it=>(it.ok?'✔ ':'✖ ')+_lgEsc(it.n)+(it.obs?' (📝 '+_lgEsc(it.obs)+')':'')).join(' · ')+'</div></details>'+
         '</div>';
       }).join('');
   }catch(e){ box.innerHTML = '<div class="alert red">Não consegui buscar: '+_lgEsc(e.message||e)+'</div>'; }
@@ -18431,13 +18454,22 @@ function baseFixaTV(){
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const L = baseDoDia(HOJE);
   if(!L.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
-  box.innerHTML = '🏠 <b>NA BASE HOJE:</b> ' + L.map(s=>{
+  const texto = '🏠 <b>NA BASE HOJE:</b> ' + L.map(s=>{
     const quem = [s.equipe ? 'equipe <b>' + esc(s.equipe) + '</b>' + (membrosDe(s.equipe).length ? ' +' + membrosDe(s.equipe).length : '') : '',
       (s.pessoas||[]).filter(p2=>!s.equipe || !membrosDe(s.equipe).includes(p2)).map(esc).join(', '),
       motoristasBase(s).length ? '🚚 ' + motoristasBase(s).map(esc).join(', ') : ''].filter(Boolean).join(' · ');
-    return (horaBase(s) ? '<span style="opacity:.8">' + horaBase(s) + '</span> ' : '') + '<b>' + esc(s.oque || 'Serviço na base') + '</b> — ' + quem;
+    return (horaBase(s) ? '<span style="opacity:.8">' + horaBase(s) + '</span> ' : '') + '<b>' + quem + '</b> — ' + esc(s.oque || 'Serviço na base');
   }).join(' &nbsp;|&nbsp; ');
+  box.innerHTML = '<span class="tv-basefx-caixa">' + texto + '</span>';
   box.style.display = '';
+  /* não coube inteiro: vira letreiro e passa tudo, igual aos avisos de baixo */
+  try{
+    const caixa = box.firstChild;
+    if(caixa.scrollWidth > box.clientWidth + 4){
+      const dur = Math.max(18, texto.replace(/<[^>]*>/g,'').length / 5);
+      box.innerHTML = '<span class="tv-basefx-caixa"><span class="tv-rolante" style="animation-duration:' + dur + 's">' + texto + ' &nbsp;&nbsp;•&nbsp;&nbsp; ' + texto + ' &nbsp;&nbsp;•&nbsp;&nbsp; </span></span>';
+    }
+  }catch(e){}
 }
 function muralTV(){
   const box = document.getElementById('tv-mural'); if(!box) return;
