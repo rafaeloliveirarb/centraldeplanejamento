@@ -2126,7 +2126,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '10/12 15:00';
+const VERSAO = '11/12 09:30';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -3649,6 +3649,35 @@ const LIMPAR_AO_SALVAR = ['__desmCol'];
 /* telas por operação do dia: montagem, andamento e desmontagem */
 /* ---------- carga das equipes: quem está sobrecarregado no período ---------- */
 let cargaPeriodo = 30;
+/* ===== 🚚 viagens de cada motorista no período (carga e folga) ===== */
+function viagensDoMotorista(ini0, ate){
+  const dados = {};
+  const pega = nome => dados[nome] = dados[nome] || {viagens:0, dias:new Set(), km:0, prox:null, ocup:{}};
+  eventos.forEach(ev=>{
+    if(evEncerrado(ev) || !ev.mont || ev.esp) return;
+    ['mont','desm'].forEach(fase=>{
+      let esc2 = []; try{ esc2 = escalaDo(ev, fase); }catch(e){}
+      esc2.forEach(x=>{
+        if(!x.motorista) return;
+        const d = x.dia || dia(fase==='desm' ? ev.desm : ev.mont); if(!d) return;
+        const m = pega(x.motorista);
+        m.ocup[d] = m.ocup[d] || ev.nome;
+        if(ini0 && (d < ini0 || d > ate)) return;
+        m.viagens++; m.dias.add(d); m.km += (+ev.km || 0);
+        if(d >= HOJE && (!m.prox || d < m.prox.dia)) m.prox = {dia:d, nome:ev.nome};
+      });
+    });
+  });
+  (CONFIG.paradas || []).forEach(p=>{
+    if(!p || !p.motorista || !p.dia) return;
+    const m = pega(p.motorista);
+    m.ocup[p.dia] = m.ocup[p.dia] || p.titulo;
+    if(ini0 && (p.dia < ini0 || p.dia > ate)) return;
+    m.viagens++; m.dias.add(p.dia);
+    if(p.dia >= HOJE && (!m.prox || p.dia < m.prox.dia)) m.prox = {dia:p.dia, nome:p.titulo};
+  });
+  return dados;
+}
 function renderCarga(){
   const box = document.getElementById('carga-corpo');
   if(!box) return;
@@ -3703,7 +3732,61 @@ function renderCarga(){
       '<div style="color:var(--muted);font-size:12px;margin-top:5px">'+
         (d.prox ? 'Próxima: '+fmtD(d.prox.dia)+' — '+d.prox.nome : 'Sem operação no período')+'</div>'+
     '</div>';
-  }).join('') + (nomes.length ? '' : '<div style="color:var(--muted)">Nenhuma equipe cadastrada.</div>') + '</div>';
+  }).join('') + (nomes.length ? '' : '<div style="color:var(--muted)">Nenhuma equipe cadastrada.</div>') + '</div>' + htmlCargaMot(ini0, ate);
+}
+function htmlCargaMot(ini0, ate){
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const dados = viagensDoMotorista(ini0, ate);
+  motoristas.filter(m=>m.situacao !== 'Inativo').forEach(m=>{ dados[m.nome] = dados[m.nome] || {viagens:0, dias:new Set(), km:0, prox:null, ocup:{}}; });
+  const nomes = Object.keys(dados).sort((a,b)=>dados[b].dias.size - dados[a].dias.size || a.localeCompare(b));
+  if(!nomes.length) return '';
+  const cores = ['#1c4fa0','#0f6b3c','#a86412','#6b4bb5','#c0392b','#0e7c86','#5b3fa8','#7a6a1e'];
+  const maxD = Math.max(1, ...nomes.map(n=>dados[n].dias.size));
+  const totD = nomes.reduce((s,n)=>s+dados[n].dias.size, 0);
+  const media = nomes.length ? totD/nomes.length : 0;
+  return '<div class="panel" style="margin-top:14px">'+
+    '<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px"><b style="font-size:15.5px">🚚 Carga dos motoristas</b>'+
+      '<span style="color:var(--muted);font-size:12.5px">'+totD+' dia(s) de viagem no período · média de '+media.toFixed(1)+' por motorista</span></div>'+
+    nomes.map((n,ix)=>{
+      const d = dados[n], pc = Math.round(d.dias.size / maxD * 100), cor = cores[ix % cores.length];
+      const desvio = media ? (d.dias.size - media) / media : 0;
+      const corM = desvio > 0.35 ? 'var(--red)' : desvio < -0.35 ? 'var(--amber)' : 'var(--green)';
+      const marca = desvio > 0.35 ? 'acima da média' : desvio < -0.35 ? 'abaixo da média' : 'equilibrada';
+      const cad = motoristas.find(m=>m.nome===n);
+      const fs = ((CONFIG.folgasPessoa||{})[n]||[]).filter(x=>x>=HOJE);
+      return '<div style="margin-bottom:16px">'+
+        '<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px">'+
+          '<b style="color:'+cor+';font-size:15px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" title="Dar folga para '+esc(n)+'" onclick="abrirFolgaMot(\''+esc(n).replace(/'/g,"\\'")+'\')">'+esc(n)+'</b>'+
+          (cad && cad.agregado ? '<span class="tag" style="font-size:10.5px">🤝 agregado</span>' : '')+
+          '<button class="mini" style="padding:3px 9px;font-size:11px" onclick="abrirFolgaMot(\''+esc(n).replace(/'/g,"\\'")+'\')">💤 Folga</button>'+
+          (fs.length ? '<span style="font-size:12px;color:#6b5bb5;font-weight:700">💤 '+fs.slice(0,3).map(x=>fmtD(x).slice(0,5)).join(', ')+(fs.length>3?' +'+(fs.length-3):'')+'</span>' : '')+
+          '<span style="color:var(--muted);font-size:12.5px">'+d.viagens+' viagem(ns) · '+d.dias.size+' dia(s) na rua'+(d.km ? ' · '+num(d.km)+' km' : '')+'</span>'+
+          '<span style="margin-left:auto;font-size:12px;font-weight:700;color:'+corM+'">'+marca+'</span>'+
+        '</div>'+
+        '<div style="height:12px;background:#eef1f6;border-radius:8px;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:'+cor+'"></div></div>'+
+        '<div style="color:var(--muted);font-size:12px;margin-top:5px">'+(d.prox ? 'Próxima: '+fmtD(d.prox.dia)+' — '+esc(d.prox.nome) : 'Sem viagem marcada no período')+'</div>'+
+      '</div>';
+    }).join('')+
+  '</div>';
+}
+/* ===== 💤 folga do motorista: mesmo esquema das equipes ===== */
+let motFolgaNome = null;
+function abrirFolgaMot(nome){ motFolgaNome = nome; feqNome = null; renderFolgaMot(); document.getElementById('ov-feq').classList.add('on'); }
+function renderFolgaMot(){
+  const box = document.getElementById('feq-corpo'); if(!box || !motFolgaNome) return;
+  const nome = motFolgaNome, esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  document.getElementById('feq-tit').textContent = '💤 Folga — motorista ' + nome;
+  const dias = []; for(let i=0;i<28;i++) dias.push(somaDiaISO(HOJE, i));
+  const marc = new Set((CONFIG.folgasPessoa||{})[nome] || []);
+  const ocupados = (viagensDoMotorista(null, null)[nome] || {ocup:{}}).ocup;
+  box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Clique nos dias de folga de <b>'+esc(nome)+'</b>. No dia de folga aparece aviso se ele for escalado numa viagem, e a folga passa na TV (Operações externas).</div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:5px">'+dias.map(d=>{
+      const dt = new Date(d+'T12:00'), on = marc.has(d), temEv = ocupados[d];
+      const estilo = on ? 'background:#6b5bb5;color:#fff;border:1px solid #6b5bb5;font-weight:700' : 'background:#fff;color:'+((dt.getDay()===0||dt.getDay()===6)?'#c0392b':'var(--muted)')+';border:1px dashed var(--line)';
+      return '<button onclick="toggleFolgaPessoa(\''+esc(nome).replace(/'/g,"\\'")+'\',\''+d+'\')" title="'+(on?'FOLGA':'dar folga')+' em '+fmtD(d)+(temEv?' — escalado: '+String(temEv).replace(/"/g,'&quot;'):'')+'" style="min-width:52px;border-radius:8px;padding:5px 4px;cursor:pointer;font:inherit;font-size:11px;line-height:1.25;text-align:center;'+estilo+'">'+
+        ['dom','seg','ter','qua','qui','sex','sáb'][dt.getDay()]+'<br><b style="font-size:13px">'+String(dt.getDate()).padStart(2,'0')+'</b>'+(on?'<br><span style="font-size:8.5px;letter-spacing:.4px">FOLGA</span>':(temEv?'<br><span style="font-size:8px;color:#a86412">viagem</span>':''))+'</button>';
+    }).join('')+'</div>'+
+    (marc.size ? '<div style="margin-top:14px;font-size:13px;border-top:1px solid var(--line);padding-top:10px"><b>💤 Folgas marcadas:</b> '+[...marc].filter(d=>d>=HOJE).sort().map(d=>fmtD(d).slice(0,5)).join(', ')+'</div>' : '');
 }
 
 function renderOps(){
@@ -9586,6 +9669,7 @@ function blocoParadasEv(ev){
         '<span class="tag" style="color:'+(p.evFase==='desm'?'#a86412':'#1c4fa0')+'">'+(p.evFase==='desm'?'📤 desmontagem':'🔨 montagem')+'</span>'+
         '<span style="color:var(--muted)">🚚 '+_lgEsc(v ? v.tipo+' '+v.placa : '—')+' · 📅 '+fmtD(p.dia).slice(0,5)+(p.hora?' · 🕐 '+p.hora:'')+'</span>'+
         (p.local ? '<span style="color:var(--muted)">📍 '+_lgEsc(p.local)+'</span>' : '')+
+        '<button class="mini" style="padding:3px 7px;font-weight:700;color:#0f6b3c;border-color:#bfe3cf" title="Mandar esta parada pro WhatsApp do motorista" onclick="zapParada(\''+p.id+'\')">📲 motorista</button>'+
         '<button class="mini" style="padding:3px 7px" onclick="abrirParadaAvulsa(null,null,\''+p.id+'\')">✏</button>'+
         '<button class="mini danger" style="padding:3px 7px" onclick="rmParadaAvulsa(\''+p.id+'\')">✕</button>'+
       '</div>'; }).join('')+'</div>' : '')+
@@ -9749,6 +9833,7 @@ function salvarParadaAvulsa(pid){
   try{ if(evAberto && document.getElementById('ov-ev').classList.contains('on')) verEvento(evAberto); }catch(e){}
   const v = veicParada(dados.v);
   toast('🧭 ' + (v ? (v.cavalo?'🚛 ':'')+v.tipo+' '+v.placa : 'Caminhão') + ': ' + dados.titulo + ' — ' + fmtD(dados.dia).slice(0,5) + (dados.hora ? ' às ' + dados.hora : '') + '.');
+  try{ if(dados.motorista && folgaDe(dados.motorista, dados.dia)) setTimeout(()=>toast('💤 Atenção: ' + dados.motorista + ' está de FOLGA em ' + fmtD(dados.dia).slice(0,5) + ' — confira a parada.'), 1800); }catch(e){}
 }
 function rmParadaAvulsa(pid){
   const p = (CONFIG.paradas||[]).find(z=>z.id===pid); if(!p) return;
@@ -9756,6 +9841,48 @@ function rmParadaAvulsa(pid){
   salvar(); renderLogistica();
   try{ if(evAberto && document.getElementById('ov-ev').classList.contains('on')) verEvento(evAberto); }catch(e){}
   toast('🧭 Parada "' + p.titulo + '" excluída.', 'Desfazer', ()=>{ (CONFIG.paradas = CONFIG.paradas || []).push(p); salvar(); renderLogistica(); });
+}
+/* ===== 📲 mandar a logística da parada pro motorista ===== */
+function msgParadaMotorista(p){
+  const L = [];
+  const v = veicParada(p.v);
+  const evV = p.ev ? eventos.find(z=>z.id===p.ev) : null;
+  L.push('*📦 ' + p.titulo + '*');
+  { const cab = [v ? (v.cavalo ? '🚛 ' : '') + v.tipo + ' ' + v.placa : '', p.motorista ? String(p.motorista).toUpperCase() : ''].filter(Boolean).join(' · ');
+    if(cab) L.push('🚚 *' + cab + '*'); }
+  L.push('');
+  L.push('⏰ *Dia:* ' + rotDia(p.dia));
+  if(p.hora) L.push('🕐 *Horário:* ' + p.hora);
+  if(p.local) L.push('📍 ' + p.local);
+  if(evV){
+    L.push('🔗 *Ligada à ' + (p.evFase==='desm' ? 'desmontagem' : 'montagem') + ':* ' + evV.nome + (evV.cidade && evV.cidade !== '—' ? ' — ' + evV.cidade : ''));
+    const dest = destinoTexto(evV); if(dest) L.push('📍 Evento: ' + dest);
+    const pn = (evV.produtor && evV.produtor !== SEM_PRODUTOR) ? evV.produtor : null;
+    const pTel = pn ? (produtores.find(z=>z.nome===pn)||{}).tel : null;
+    if(pn) L.push('🎬 *Produtor:* ' + pn + (pTel ? ' — ' + pTel : ''));
+  }
+  if(p.obs) L.push('📝 ' + p.obs);
+  if(p.fica) L.push('🅿 O caminhão fica no local até ' + fmtD(p.fica).slice(0,5));
+  /* caminhão com mais paradas no dia: a sequência completa vai junto */
+  try{
+    const r = roteirosDoDia(p.dia).find(z=>z.paradas.some(x=>x.extra && x.id === p.id));
+    if(r && r.paradas.length > 1){
+      L.push('');
+      L.push('🧭 *Roteiro do dia:*');
+      r.paradas.forEach((x,k)=>L.push((k+1)+'º ' + (x.extra
+        ? '📦 ' + x.titulo + (x.sai ? ' — às ' + x.sai : '') + (x.id === p.id ? '  ⬅ esta mensagem' : '')
+        : (x.manut ? '🔧' : x.fase==='desm' ? '📤' : '🔨') + ' ' + x.ev.nome + (x.jaLocal ? ' (volta do local)' : (x.sai ? ' — sai ' + x.sai : '')))));
+    }
+  }catch(e){}
+  return L.join('\n');
+}
+function zapParada(pid){
+  const p = (CONFIG.paradas||[]).find(z=>z.id===pid); if(!p) return;
+  const txt = msgParadaMotorista(p);
+  const m = motoristas.find(y=>y.nome===p.motorista) || {};
+  const n = zap(m.tel);
+  window.open(n ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt) : 'https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  if(!n) toast('Sem WhatsApp cadastrado para ' + (p.motorista || 'o motorista desta parada') + ' — abri para você escolher o contato.');
 }
 function rotCamHoraExtra(pid, val){
   const p = (CONFIG.paradas||[]).find(z=>z.id===pid); if(!p) return;
@@ -9893,6 +10020,7 @@ function htmlRoteiros(){
           (p.ficaAte ? '<small style="color:#1c4fa0;font-weight:700">🅿️ fica até '+fmtD(p.ficaAte).slice(0,5)+'</small>' : '')+
           '<label style="display:inline-flex;gap:4px;align-items:center;font-size:11.5px;color:var(--muted)">às <input type="time" value="'+(p.hora||'')+'" style="border:1px solid '+(p.hora?'#6b4bb5':'var(--line)')+';border-radius:6px;padding:3px 6px;font-size:11.5px'+(p.hora?';color:#6b4bb5;font-weight:700':'')+'" onchange="rotCamHoraExtra(\''+p.id+'\',this.value)"></label>'+
           (p.obs ? '<small style="color:var(--muted)" title="'+_lgEsc(p.obs).replace(/"/g,'&quot;')+'">📝</small>' : '')+
+          '<button class="mini" style="padding:3px 7px;font-weight:700;color:#0f6b3c;border-color:#bfe3cf" title="Mandar esta parada pro WhatsApp do motorista" onclick="zapParada(\''+p.id+'\')">📲</button>'+
           '<button class="mini" style="padding:3px 7px" title="Mudar esta parada" onclick="abrirParadaAvulsa(null,null,\''+p.id+'\')">✏</button>'+
           '<button class="mini danger" style="padding:3px 7px" title="Excluir esta parada" onclick="rmParadaAvulsa(\''+p.id+'\')">✕</button>'+
         '</span>';
@@ -11753,10 +11881,10 @@ function toggleFolgaPessoa(nome, d){
   CONFIG.folgasPessoa[nome] = [...L].sort();
   if(!CONFIG.folgasPessoa[nome].length) delete CONFIG.folgasPessoa[nome];
   TV_FOLGAS.t = 0;   /* a TV atualiza na hora */
-  marcarPlanoSujo(); limparSecCache(); salvar(); renderQuadro(); renderFolgaEq(); try{ renderCarga(); }catch(e){}
+  marcarPlanoSujo(); limparSecCache(); salvar(); renderQuadro(); renderFolgaEq(); try{ renderFolgaMot(); }catch(e){} try{ renderCarga(); }catch(e){}
 }
 let feqNome = null, feqPessoa = null;
-function abrirFolgaEq(eq, pessoa){ feqNome = eq; feqPessoa = pessoa || eq; renderFolgaEq(); document.getElementById('ov-feq').classList.add('on'); }
+function abrirFolgaEq(eq, pessoa){ motFolgaNome = null; feqNome = eq; feqPessoa = pessoa || eq; renderFolgaEq(); document.getElementById('ov-feq').classList.add('on'); }
 function renderFolgaEq(){
   const box = document.getElementById('feq-corpo'); if(!box || !feqNome) return;
   const eq = feqNome, esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -13510,6 +13638,13 @@ function setMotorista(id, vaga, nome, fase){
     .map(x=>({i:x.i, v:x.v, dia:x.dia||null, hora:x.hora||null, junto:x.junto||null, motorista: x.i===+vaga ? (nome||null) : x.motorista}));
   if(dz){ ev.veiculosD = [...frotaDo(ev,'desm')]; ev.escalaD = nova; }
   else  { ev.veiculos  = [...frotaDo(ev)];        ev.escala  = nova; }
+  try{
+    if(nome){
+      const x0 = nova.find(x=>x.i===+vaga);
+      const dV = (x0 && x0.dia) || dia(fase==='desm' ? ev.desm : ev.mont);
+      if(dV && folgaDe(nome, dV)) toast('💤 Atenção: ' + nome + ' está de FOLGA em ' + fmtD(dV).slice(0,5) + ' — escalei mesmo assim, mas confira.');
+    }
+  }catch(e){}
   salvar(); renderQuadro(); verEvento(id);
 }
 /* hora de saída de UMA viagem: vazio volta à conta automática */
@@ -17707,7 +17842,14 @@ async function falarTV(){
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(txt);
     u.lang = 'pt-BR'; u.rate = 0.95;
-    try{ const v = speechSynthesis.getVoices().find(v2=>String(v2.lang).toLowerCase().startsWith('pt')); if(v) u.voice = v; }catch(e){}
+    try{
+      const vs = speechSynthesis.getVoices().filter(v2=>String(v2.lang).toLowerCase().indexOf('pt') === 0);
+      let v = null;
+      try{ const n = localStorage.getItem('tvr:vozNome'); if(n) v = vs.find(v2=>v2.name === n); }catch(e2){}
+      if(!v){ const fem = ['thalita','francisca','luciana','camila','maria']; for(const f of fem){ v = vs.find(v2=>v2.name.toLowerCase().includes(f)); if(v) break; } }
+      if(!v) v = vs.find(v2=>String(v2.lang).toLowerCase().startsWith('pt-br')) || vs[0];
+      if(v) u.voice = v;
+    }catch(e){}
     speechSynthesis.speak(u);
   }catch(e){}
 }
