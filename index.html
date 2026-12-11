@@ -30,7 +30,8 @@
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 /* a barra de rolagem ganha lugar fixo: sem isso ela aparece e some sozinha e a tela treme */
-html{scrollbar-gutter:stable;overflow-y:scroll;overflow-x:hidden}
+html{scrollbar-gutter:stable;overflow-x:hidden}
+@supports not (scrollbar-gutter: stable){ html{overflow-y:scroll} }
 body{
   background:var(--bg);
   font-family:'Poppins',system-ui,-apple-system,'Segoe UI',sans-serif;
@@ -406,7 +407,7 @@ select.cad{max-width:200px}
 .fase.op-e{background:#0f8a4d;color:#fff;border-color:#0f8a4d}
 .fase.op-m::before,.fase.op-d::before,.fase.op-e::before{content:none}
 @keyframes pulsa{0%,100%{opacity:1}50%{opacity:.65}}
-.sino{position:fixed;right:22px;bottom:22px;z-index:60;width:54px;height:54px;border-radius:50%;border:none;background:#12213f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 6px 20px rgba(18,33,63,.35);display:flex;align-items:center;justify-content:center;transition:box-shadow .15s;contain:layout paint}
+.sino{position:fixed;right:22px;bottom:22px;z-index:60;width:54px;height:54px;border-radius:50%;border:none;background:#12213f;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 6px 20px rgba(18,33,63,.35);display:flex;align-items:center;justify-content:center;transition:box-shadow .15s}
 .sino:hover{box-shadow:0 8px 26px rgba(18,33,63,.55)}
 .sino.balanca .sino-ico{display:inline-block;transform-origin:50% 12%;animation:sino-balanca 2.6s ease-in-out infinite;will-change:transform;backface-visibility:hidden}
 @keyframes sino-balanca{0%,88%,100%{transform:rotate(0deg)}90%{transform:rotate(11deg)}93%{transform:rotate(-9deg)}96%{transform:rotate(5deg)}}
@@ -2145,7 +2146,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 14:35';
+const VERSAO = '11/12 14:45';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
