@@ -537,7 +537,8 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{border-color:#9f
 #tv .tv-col{display:flex;flex-direction:column;min-height:0}
 #tv .tv-col h2{margin:0 0 12px;font-size:26px;font-weight:800;letter-spacing:1px;display:flex;align-items:center;gap:12px}
 #tv .tv-col h2 span{font-size:17px;font-weight:500;color:#aab4d4;letter-spacing:0}
-#tv .tv-lista{flex:1;overflow:hidden;min-height:0}
+#tv .tv-lista{flex:1;overflow:hidden;min-height:0;overflow-anchor:none;contain:paint}
+#tv .tv-rolo{will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0)}
 #tv .tv-op{background:#1b2856;border-radius:14px;padding:14px 18px;margin-bottom:12px;border-left:8px solid #f0851e}
 #tv .tv-op.d{border-left-color:#3d7be0}
 #tv .tv-op.saiu{opacity:.45}
@@ -2142,7 +2143,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 13:50';
+const VERSAO = '11/12 14:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -17982,7 +17983,11 @@ function abrirTV(){
   clearInterval(tvTimer); tvTimer = setInterval(renderTV, 60*1000);
   clearInterval(tvNuvem); tvNuvem = setInterval(()=>buscarNuvemLeve(true), 45*1000);   /* TV: confere a nuvem bem de perto */
   clearInterval(tvRelogio); tvRelogio = setInterval(relogioTV, 1000); relogioTV();
-  clearInterval(tvRola); tvRola = setInterval(rolarTV, 40);
+  if(tvRola) cancelAnimationFrame(tvRola);
+  { let ult = 0;
+    const passo = ts=>{ if(!document.getElementById('tv').classList.contains('on')){ tvRola = null; return; }
+      rolarTV(ult ? ts - ult : 16); ult = ts; tvRola = requestAnimationFrame(passo); };
+    tvRola = requestAnimationFrame(passo); }
   tvMostrarCards(); clearTimeout(tvCarrossel); tvCarrossel = setTimeout(tvAlternar, 40000);
   { const b = document.getElementById('tv-btn-mapa'); if(b) b.textContent = CONFIG.tvMapa === 'nao' ? '🗺 mapa: desligado' : '🗺 mapa: ligado'; }
   pintarBtnVoz();
@@ -17994,7 +17999,7 @@ function abrirTV(){
 function fecharTV(){
   const t = document.getElementById('tv'); if(!t || !t.classList.contains('on')) return;
   t.classList.remove('on');
-  clearInterval(tvTimer); clearInterval(tvRelogio); clearInterval(tvRola); clearInterval(tvNuvem); clearTimeout(tvCarrossel); clearTimeout(TV_AL_T);
+  clearInterval(tvTimer); clearInterval(tvRelogio); if(tvRola) cancelAnimationFrame(tvRola); tvRola = null; clearInterval(tvNuvem); clearTimeout(tvCarrossel); clearTimeout(TV_AL_T);
   clearInterval(tvVoz); try{ speechSynthesis.cancel(); }catch(e){}
   try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){}
   try{ if(tvWake) tvWake.release(); }catch(e){}
@@ -18057,11 +18062,11 @@ async function tvAlternar(){
   cols.style.display = prox === 'cards' ? '' : 'none';
   if(lg) lg.style.display = prox === 'log' ? '' : 'none';
   box.style.display = prox === 'mapa' ? '' : 'none';
-  if(prox === 'log'){ try{ lg.innerHTML = tvLogHtml(); lg.scrollTop = 0; lg._pos = null; lg._pausa = 0; lg._volta = false; }catch(e){ tvMostrarCards(); } }
+  if(prox === 'log'){ try{ lg.innerHTML = tvLogHtml(); lg.scrollTop = 0; lg._rolo = null; lg._pos = null; lg._pausa = 0; lg._volta = false; lg._fez = false; }catch(e){ tvMostrarCards(); } }
   if(prox === 'mapa'){ try{ await desenharMapaTV(dest); }catch(e){ tvMostrarCards(); } }
   /* a logística fica o tempo de rolar a lista inteira (≈15 px por segundo) e ainda sobra para ler o fim */
   let espera = 40000;
-  if(prox === 'log' && lg){ const sobra = Math.max(0, lg.scrollHeight - lg.clientHeight); espera = Math.min(150000, 40000 + Math.round(sobra/15)*1000); }
+  if(prox === 'log' && lg){ const sobra = Math.max(0, (lg._rolo ? lg._rolo.offsetHeight : lg.scrollHeight) - lg.clientHeight); espera = Math.min(150000, 40000 + Math.round(sobra/15)*1000); }
   tvCarrossel = setTimeout(tvAlternar, espera);
 }
 /* frentes de trabalho da operação: líderes das equipes + quantas pessoas no local */
@@ -18144,33 +18149,54 @@ function relogioTV(){
   const iso = isoLocal(d);   /* mesma base do HOJE */
   if(tvRelogio && iso !== HOJE && !window.__tvRecarregou){ window.__tvRecarregou = true; try{ location.reload(); }catch(e){} }
 }
-function rolarTV(){
+/* o conteúdo da lista vai dentro de uma caixa que desliza pela placa de vídeo:
+   empurrar o scroll 25 vezes por segundo era o que fazia a TV tremer */
+function roloDe(el2){
+  let w = el2._rolo;
+  if(w && w.parentNode === el2) return w;
+  w = document.createElement('div');
+  w.className = 'tv-rolo';
+  while(el2.firstChild) w.appendChild(el2.firstChild);
+  el2.appendChild(w);
+  el2.scrollTop = 0;
+  el2._rolo = w;
+  return w;
+}
+const TV_VEL = 15;   /* pixels por segundo */
+function rolarTV(dt){
   /* desce devagar; no fim para uns segundos e volta para o começo */
   const agora = Date.now();
-  document.querySelectorAll('#tv .tv-lista, #tv #tv-log').forEach(el2=>{
-    const max = el2.scrollHeight - el2.clientHeight;
-    /* sobra pequena: rolar 10px pra lá e pra cá só faz a tela tremer — deixa parado */
-    if(max <= 24){ if(el2.scrollTop) el2.scrollTop = 0; el2._fez = true; return; }
+  dt = Math.min(120, dt || 16);
+  const alvos = [...document.querySelectorAll('#tv .tv-lista, #tv #tv-log')];
+  /* mede tudo primeiro e só depois mexe na tela (ler e escrever misturado trava a TV) */
+  const medidas = alvos.map(el2=>{ const w = roloDe(el2); return {el: el2, w, max: w.offsetHeight - el2.clientHeight}; });
+  medidas.forEach(({el: el2, w, max})=>{
+    /* sobra pequena: deslizar 10px pra lá e pra cá só faz a tela tremer — deixa parado */
+    if(max <= 24){ if(el2._pos){ el2._pos = 0; w.style.transform = 'translate3d(0,0,0)'; } el2._fez = true; return; }
     if(el2._pausa && agora < el2._pausa) return;
-    if(el2._pausa){ el2._pausa = 0; if(el2._volta){ el2._volta = false; el2.scrollTop = 0; el2._pos = 0; el2._pausa = agora + 4000; return; } }
-    el2._pos = (el2._pos == null || Math.abs(el2._pos - el2.scrollTop) > 4) ? el2.scrollTop : el2._pos;
-    el2._pos += 0.6;
-    /* o scroll anda de pixel em pixel: meio pixel faz a letra "chiar" na televisão */
-    const novo = Math.round(el2._pos);
-    if(novo !== el2.scrollTop) el2.scrollTop = novo;
-    if(el2._pos >= max - 1){ el2._pausa = agora + 5000; el2._volta = true; el2._fez = true; el2._pos = max; }
+    if(el2._pausa){ el2._pausa = 0; if(el2._volta){ el2._volta = false; el2._pos = 0; w.style.transform = 'translate3d(0,0,0)'; el2._pausa = agora + 4000; return; } }
+    el2._pos = (el2._pos == null ? 0 : el2._pos) + TV_VEL * dt / 1000;
+    if(el2._pos > max) el2._pos = max;
+    w.style.transform = 'translate3d(0,' + (-el2._pos).toFixed(2) + 'px,0)';
+    if(el2._pos >= max - 0.5){ el2._pausa = agora + 5000; el2._volta = true; el2._fez = true; el2._pos = max; }
   });
-  /* rodou tudo (todas as listas desceram até o fim): avisa o tv-rodizio que a volta completou */
+  /* rodou tudo (todas as listas desceram até o fim): avisa o tv-rodizio que a volta completou.
+     Com pouca coisa na tela a volta acaba em segundos — por isso tem tempo mínimo,
+     senão a TV fica trocando de painel sem parar e parece que está tremendo. */
   try{
     if(window.parent !== window){
-      const els = [...document.querySelectorAll('#tv .tv-lista, #tv #tv-log')];
-      const rol = els.filter(e2=>e2.scrollHeight - e2.clientHeight > 4);
+      const MIN = 50000;   /* cada painel fica pelo menos 50 s na tela */
       if(!window.__tvCicloT) window.__tvCicloT = Date.now();
-      const completou = rol.length ? rol.every(e2=>e2._fez) : (Date.now() - window.__tvCicloT > 45000);
-      if(completou){
-        rol.forEach(e2=>{ e2._fez = false; });
-        window.__tvCicloT = Date.now();
-        window.parent.postMessage({plenartTV:'ciclo', de:'planejamento'}, '*');
+      const naTela = Date.now() - window.__tvCicloT;
+      if(naTela >= MIN){
+        const els = [...document.querySelectorAll('#tv .tv-lista, #tv #tv-log')];
+        const rol = els.filter(e2=>(e2._rolo ? e2._rolo.offsetHeight : e2.scrollHeight) - e2.clientHeight > 24);   /* só as que rolam de verdade */
+        const completou = rol.length ? rol.every(e2=>e2._fez) : true;
+        if(completou){
+          els.forEach(e2=>{ e2._fez = false; });
+          window.__tvCicloT = Date.now();
+          window.parent.postMessage({plenartTV:'ciclo', de:'planejamento'}, '*');
+        }
       }
     }
   }catch(e){}
@@ -18318,7 +18344,7 @@ function renderTV(){
   document.getElementById('tv-tit').innerHTML = 'OPERAÇÕES EXTERNAS<small>'+dt.toLocaleDateString('pt-BR',{weekday:'long', day:'2-digit', month:'long'})+' · <span style="opacity:.7">versão '+VERSAO+'</span></small>';
   const nS = r => r.ops.reduce((s,o)=>s + o.viagens.filter(x=>!x.jaLocal).length, 0);
   const vazio = txt => '<div class="tv-vazio">'+txt+'</div>';
-  const guarda = [...document.querySelectorAll('#tv .tv-lista')].map(e2=>({top:e2.scrollTop, pos:e2._pos, pausa:e2._pausa, volta:e2._volta, fez:e2._fez}));
+  const guarda = [...document.querySelectorAll('#tv .tv-lista')].map(e2=>({pos:e2._pos, pausa:e2._pausa, volta:e2._volta, fez:e2._fez}));
   const agoraMin = (()=>{ const a = new Date(); return a.getHours()*60 + a.getMinutes(); })();
   const colHtml = ({D, r}, i) => {
     const antes = i > 0 ? new Set(listas[i-1].r.ops.map(o=>o.ev.id + '|' + o.fase)) : new Set();
@@ -18345,7 +18371,8 @@ function renderTV(){
     if(cols.innerHTML !== novo){
       cols.innerHTML = novo;
       document.querySelectorAll('#tv .tv-lista').forEach((e2,i)=>{ const g = guarda[i]; if(!g) return;
-        e2.scrollTop = g.top || 0; e2._pos = g.pos; e2._pausa = g.pausa; e2._volta = g.volta; e2._fez = g.fez; });
+        e2._rolo = null; e2._pos = g.pos; e2._pausa = g.pausa; e2._volta = g.volta; e2._fez = g.fez;
+        try{ const w = roloDe(e2); if(g.pos) w.style.transform = 'translate3d(0,' + (-g.pos).toFixed(2) + 'px,0)'; }catch(e3){} });
     } }
   contagemTV(listas[0].r);
   folgasTV(); try{ muralTV(); }catch(e){} try{ baseFixaTV(); }catch(e){}

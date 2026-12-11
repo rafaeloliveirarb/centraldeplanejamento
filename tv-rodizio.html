@@ -128,7 +128,7 @@ window.addEventListener('message', e=>{
   if(modo !== 'ambos' || troca !== 'volta') return;
   const doAtivo = (atual === 'plan' && d.de === 'planejamento') || (atual === 'conf' && d.de === 'conferencia');
   if(!doAtivo) return;
-  if(Date.now() - ultTroca < 12000) return;   /* acabou de entrar: deixa aparecer */
+  if(Date.now() - ultTroca < 45000) return;   /* fica pelo menos 45 s na tela: senão a TV só pisca */
   mostrar(atual === 'plan' ? 'conf' : 'plan');
 });
 function aplicar(){
