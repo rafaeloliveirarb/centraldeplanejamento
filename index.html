@@ -2142,7 +2142,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 11:40';
+const VERSAO = '11/12 12:10';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9470,19 +9470,32 @@ function statusVivo(ev, x, D, l){
     (l.fkm != null ? ' · faltam ~' + l.fkm + ' km' : '') + (e ? ' · chega ≈ ' + e.hora : (l.eta ? ' · chega ≈ ' + l.eta : ''))};
 }
 function _minHM(s){ const m = /^(\d{1,2}):(\d{2})/.exec(String(s||'')); return m ? (+m[1])*60 + (+m[2]) : null; }
-function tempoPills(hs, l, ev, fase){
+/* hora em que o caminhão saiu: exata quando o motorista tocou em INICIAR VIAGEM;
+   sem o link, vale a hora que a logística marcou (depois que ela já passou) */
+function horaSaiu(hs, l, x, D){
+  if(l && l.partiu) return {h: l.partiu, real: true};
+  const h = (x && (x.hSai || x.hora)) || (hs && hs.saida) || '';
+  if(!h) return null;
+  const m = _minHM(h);
+  const dSai = (x && x.dia) || (hs && hs.diaSaida) || D || HOJE;
+  const passou = dSai < HOJE || (dSai === HOJE && m != null && (new Date().getHours()*60 + new Date().getMinutes()) >= m);
+  return passou ? {h, real: false} : null;
+}
+function tempoPills(hs, l, ev, fase, x, D){
   const pill = (rot, val, cor, extra) => '<span style="display:inline-flex;gap:5px;align-items:center;border:1px solid '+(val?cor:'var(--line)')+';background:'+(val?cor+'14':'transparent')+';border-radius:9px;padding:3px 9px;font-size:12.5px;color:'+(val?cor:'#9aa3b8')+';font-weight:700">'+rot+' <b style="font-size:14px">'+(val||'—')+'</b>'+(extra||'')+'</span>';
-  const prev = (hs && hs.saida) || '';
+  const prev = (x && (x.hSai || x.hora)) || (hs && hs.saida) || '';
   const noLocal = (hs && hs.inicio) || String((fase==='desm' ? ev.desm : ev.mont) || '').slice(11,16) || '';
+  const sa = horaSaiu(hs, l, x, D);
   let atraso = '';
-  if(prev && l && l.partiu){
-    const d = _minHM(l.partiu) - _minHM(prev);
+  if(prev && sa && sa.real){
+    const d = _minHM(sa.h) - _minHM(prev);
     if(d != null && d >= 10) atraso = ' <small style="color:#c0392b;font-weight:800">+'+(d>=60 ? Math.floor(d/60)+'h'+String(d%60).padStart(2,'0') : d+' min')+'</small>';
     else if(d != null && d <= -10) atraso = ' <small style="color:#0f8a4d;font-weight:800">adiantado</small>';
   }
+  if(sa && !sa.real) atraso = ' <small style="color:#8a93a8;font-weight:700">horário marcado</small>';
   return '<div style="flex-basis:100%;display:flex;gap:7px;flex-wrap:wrap;margin-top:4px">'+
     pill('⏰ tem que sair', prev, '#a86412') +
-    pill('▶ saiu', l && l.partiu, '#b0483c', atraso) +
+    pill('▶ saiu', sa && sa.h, sa && sa.real ? '#b0483c' : '#8a93a8', atraso) +
     pill('🏁 no local às', noLocal, '#5b6b96') +
     pill('✅ chegou', l && l.chegou, '#0f8a4d') +
     ((l && l.saiu) ? pill('🔙 saiu do local', l.saiu, '#c47a1e') : '') +
@@ -9543,7 +9556,7 @@ function htmlViagensVivas(){
           : '<button class="mini" title="Mandar de novo o link do motorista" onclick="enviarLinkMotorista(\''+z.o.ev.id+'\',\''+fz+'\',\''+z.D+'\','+z.x.i+')">📲 link</button>'+
             '<button class="mini" title="Copiar a logística desta viagem" onclick="copiarViagem(\''+z.o.ev.id+'\',\''+fz+'\','+z.x.i+')">📋</button>')+
       '</span>'+
-      tempoPills(hs, z.l, z.o.ev, fz)+
+      tempoPills(hs, z.l, z.o.ev, fz, z.x, z.D)+
       (function(){   /* recados que o motorista mandou */
         const L = (z.l && Array.isArray(z.l.obs)) ? z.l.obs : [];
         if(!L.length) return '';
@@ -10931,7 +10944,10 @@ function tvLogHtml(){
       (function(){ try{ if(!ehCarreta(r.x.v)) return ''; const c = cavaloObj(cavaloDe(r.o.ev, r.o.fase, r.x.v.id)); return c ? ' <span style="font-size:16px;color:#9fb0dd">🚛 '+esc(c.placa)+'</span>' : ''; }catch(e){ return ''; } })()+'</b>'+
     (function(){ const cg = cargaViagem(r.o.ev, r.x.fase || r.o.fase, r.x.i); return cg ? '<span style="font-size:17px;color:#d9c8ff">📦 '+esc(cg)+'</span>' : ''; })()+
     '<span style="flex:1;min-width:220px;font-size:18px">'+(r.x.motorista?'🧑‍✈️ '+esc(r.x.motorista)+' · ':'')+(r.o.fase==='desm'?'📤 ':'🔨 ')+esc(nomeTV(r.o.ev.nome))+(r.o.ev.cidade&&r.o.ev.cidade!=='—'?' <span style="color:#9fb0dd">· '+esc(r.o.ev.cidade)+'</span>':'')+(r.x.junto?' 🔗':'')+'</span>'+
-    '<span style="font-size:17px;color:#cdd8f5">sai '+esc(r.saida||'—')+'</span>'+
+    (function(){ const l0 = LOCS[r.key];
+      const sa = horaSaiu({saida: r.saida, diaSaida: r.D}, l0, r.x, r.D);
+      if(sa && sa.real) return '<span style="font-size:17px;color:#7fe0a8;font-weight:700">▶ saiu '+esc(sa.h)+'</span>';
+      return '<span style="font-size:17px;color:#cdd8f5">sai '+esc(r.saida||'—')+'</span>'; })()+
     (r.fica ? '<span style="font-size:16px;color:#ffb25e">🅿 fica no local'+(r.fica !== true ? ' até '+fmtD(r.fica).slice(0,5) : '')+'</span>' : (r.permanece ? '<span style="font-size:16px;color:#ffb25e">🅿 fica no local</span>' : ''))+
     (stViagem(r) ? '<span style="font-size:17px">'+stViagem(r)+'</span>' : '')+recadoTV(r), urgente(r) ? 'tv-urg' : '')).join('');
   const bPar = parados.map(p=>{ const v = veiculos.find(x=>x.id===p.vid) || veicParada(p.vid);
@@ -18357,14 +18373,28 @@ function calcRodTV(){
   /* 2) onde está cada caminhão hoje (na rua / parado no local / galpão / manutenção) */
   try{
     const dd = logItensDia(HOJE);
-    const fora = [];
+    const fora = [], naRua = new Set();
+    /* só entra quem JÁ SAIU (GPS do motorista, ou o horário de saída já passou) ou quem está parado no local */
+    const jaSaiu = it => {
+      try{
+        const l = vivoDaViagem(it.ev.id, HOJE, it.x && it.x.i != null ? +it.x.i : 0);
+        if(l && l.status && l.status !== 'abriu') return !(l.status === 'galpao' || l.voltou);
+        let hs = null; try{ hs = horariosSaida(it.ev, it.f, HOJE); }catch(e2){}
+        const m = _minHM((it.x && (it.x.hSai || it.x.hora)) || (hs && hs.saida) || '');
+        return m != null && (new Date().getHours()*60 + new Date().getMinutes()) >= m;
+      }catch(e2){ return false; }
+    };
     veiculos.forEach(v=>{
       const L = (dd.vs[v.id]||[]); if(!L.length) return;
-      const it = L.find(x=>x.tipo==='viagem') || L[0];
+      const vg = L.find(x=>x.tipo==='viagem');
+      const pa = L.find(x=>x.tipo==='fica' || x.tipo==='local');
+      const it = (vg && jaSaiu(vg)) ? vg : pa;
+      if(!it) return;   /* escalado mas ainda não saiu: continua no galpão */
+      naRua.add(v.id);
       fora.push('<b>'+esc2(v.tipo+' '+v.placa)+'</b> → '+(it.tipo==='viagem' ? (it.f==='desm'?'📤 ':'🔨 ') : '🅿 parado em ')+esc2(nomeTV(it.ev.nome))+(it.x && it.x.motorista && it.tipo==='viagem' ? ' ('+esc2(it.x.motorista)+')' : ''));
     });
     for(let i=0; i<fora.length; i+=4) pags.push({cls:'cam', t:'🚚 CAMINHÕES NA RUA — ' + fora.slice(i, i+4).join(' &nbsp;·&nbsp; ')});
-    const livres = veiculos.filter(v=>!v.manut && !(dd.vs[v.id]||[]).length).map(v=>v.tipo+' '+v.placa);
+    const livres = veiculos.filter(v=>!v.manut && !naRua.has(v.id)).map(v=>v.tipo+' '+v.placa);
     const manut = veiculos.filter(v=>v.manut).map(v=>v.tipo+' '+v.placa);
     if(livres.length) pags.push({cls:'cam', t:'🏠 NO GALPÃO — ' + esc2(livres.join(' · ')) + (manut.length ? ' &nbsp;&nbsp;🔧 MANUTENÇÃO: ' + esc2(manut.join(' · ')) : '')});
     else if(manut.length) pags.push({cls:'cam', t:'🔧 MANUTENÇÃO — ' + esc2(manut.join(' · '))});
