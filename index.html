@@ -571,7 +571,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{border-color:#9f
 #tv .tv-folgas{padding:8px 30px;background:#121c40;font-size:16px;color:#c9d2ee;border-top:1px solid #26356e}
 #tv .tv-folgas b{color:#fff}
 #tv .tv-basefx-caixa{white-space:nowrap;overflow:hidden;display:block}
-#tv .tv-rolante{display:inline-block;white-space:nowrap;animation:tvFaixaRola linear infinite}
+#tv .tv-rolante{display:inline-block;white-space:nowrap;animation:tvFaixaRola linear infinite;will-change:transform;backface-visibility:hidden}
 @keyframes tvFaixaRola{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 #tv .tv-x{position:absolute;top:8px;right:10px;background:transparent;border:0;color:#44507a;font-size:18px;cursor:pointer}
 /* painel de logística */
@@ -2142,7 +2142,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 12:10';
+const VERSAO = '11/12 13:50';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -18149,13 +18149,16 @@ function rolarTV(){
   const agora = Date.now();
   document.querySelectorAll('#tv .tv-lista, #tv #tv-log').forEach(el2=>{
     const max = el2.scrollHeight - el2.clientHeight;
-    if(max <= 4){ el2.scrollTop = 0; return; }
+    /* sobra pequena: rolar 10px pra lá e pra cá só faz a tela tremer — deixa parado */
+    if(max <= 24){ if(el2.scrollTop) el2.scrollTop = 0; el2._fez = true; return; }
     if(el2._pausa && agora < el2._pausa) return;
-    if(el2._pausa){ el2._pausa = 0; if(el2._volta){ el2._volta = false; el2.scrollTop = 0; el2._pausa = agora + 4000; return; } }
-    el2._pos = (el2._pos == null || Math.abs(el2._pos - el2.scrollTop) > 3) ? el2.scrollTop : el2._pos;
+    if(el2._pausa){ el2._pausa = 0; if(el2._volta){ el2._volta = false; el2.scrollTop = 0; el2._pos = 0; el2._pausa = agora + 4000; return; } }
+    el2._pos = (el2._pos == null || Math.abs(el2._pos - el2.scrollTop) > 4) ? el2.scrollTop : el2._pos;
     el2._pos += 0.6;
-    el2.scrollTop = el2._pos;
-    if(el2._pos >= max - 1){ el2._pausa = agora + 5000; el2._volta = true; el2._fez = true; el2._pos = null; }
+    /* o scroll anda de pixel em pixel: meio pixel faz a letra "chiar" na televisão */
+    const novo = Math.round(el2._pos);
+    if(novo !== el2.scrollTop) el2.scrollTop = novo;
+    if(el2._pos >= max - 1){ el2._pausa = agora + 5000; el2._volta = true; el2._fez = true; el2._pos = max; }
   });
   /* rodou tudo (todas as listas desceram até o fim): avisa o tv-rodizio que a volta completou */
   try{
@@ -18315,7 +18318,7 @@ function renderTV(){
   document.getElementById('tv-tit').innerHTML = 'OPERAÇÕES EXTERNAS<small>'+dt.toLocaleDateString('pt-BR',{weekday:'long', day:'2-digit', month:'long'})+' · <span style="opacity:.7">versão '+VERSAO+'</span></small>';
   const nS = r => r.ops.reduce((s,o)=>s + o.viagens.filter(x=>!x.jaLocal).length, 0);
   const vazio = txt => '<div class="tv-vazio">'+txt+'</div>';
-  const guarda = [...document.querySelectorAll('#tv .tv-lista')].map(e2=>e2.scrollTop);
+  const guarda = [...document.querySelectorAll('#tv .tv-lista')].map(e2=>({top:e2.scrollTop, pos:e2._pos, pausa:e2._pausa, volta:e2._volta, fez:e2._fez}));
   const agoraMin = (()=>{ const a = new Date(); return a.getHours()*60 + a.getMinutes(); })();
   const colHtml = ({D, r}, i) => {
     const antes = i > 0 ? new Set(listas[i-1].r.ops.map(o=>o.ev.id + '|' + o.fase)) : new Set();
@@ -18337,10 +18340,15 @@ function renderTV(){
       ' <span>'+(i<2?rotDia(D):fmtD(D).slice(0,5))+' · '+r.ops.length+' operação(ões) · '+nS(r)+' caminhão(ões)</span></h2>'+
       '<div class="tv-lista">'+(i===0 ? carregarTV() : '')+manutTV(D)+paradasTV(D)+(r.ops.length || baseDoDia(D).length ? corpo : vazio(i===0?'Nada na rua hoje.':'Nada programado.'))+'</div></div>';
   };
-  document.getElementById('tv-cols').innerHTML = listas.map(colHtml).join('');
+  { const cols = document.getElementById('tv-cols'), novo = listas.map(colHtml).join('');
+    /* nada mudou: não mexe no DOM — refazer a tela no meio da rolagem é o que faz a TV "pular" */
+    if(cols.innerHTML !== novo){
+      cols.innerHTML = novo;
+      document.querySelectorAll('#tv .tv-lista').forEach((e2,i)=>{ const g = guarda[i]; if(!g) return;
+        e2.scrollTop = g.top || 0; e2._pos = g.pos; e2._pausa = g.pausa; e2._volta = g.volta; e2._fez = g.fez; });
+    } }
   contagemTV(listas[0].r);
   folgasTV(); try{ muralTV(); }catch(e){} try{ baseFixaTV(); }catch(e){}
-  document.querySelectorAll('#tv .tv-lista').forEach((e2,i)=>{ e2.scrollTop = guarda[i] || 0; });
   /* rodapé: onde estão as EQUIPES, os CAMINHÕES e quem está de FOLGA — uma página por vez */
   calcRodTV();
 }
@@ -18544,8 +18552,10 @@ function baseFixaTV(){
       veiculosBase(s).length ? veiculosBase(s).map(v=>(v.cavalo?'🚛 ':'🚚 ')+esc(v.tipo+' '+v.placa)).join(' · ') : ''].filter(Boolean).join(' · ');
     return (horaBase(s) ? '<span style="opacity:.8">' + horaBase(s) + '</span> ' : '') + '<b>' + quem + '</b> — ' + esc(s.oque || 'Serviço na base');
   }).join(' &nbsp;|&nbsp; ');
-  box.innerHTML = '<span class="tv-basefx-caixa">' + texto + '</span>';
   box.style.display = '';
+  if(box._txt === texto) return;   /* mesmo texto: deixa a faixa rolando de onde está */
+  box._txt = texto;
+  box.innerHTML = '<span class="tv-basefx-caixa">' + texto + '</span>';
   /* não coube inteiro: vira letreiro e passa tudo, igual aos avisos de baixo */
   try{
     const caixa = box.firstChild;
