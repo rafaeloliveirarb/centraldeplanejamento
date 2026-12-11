@@ -239,7 +239,7 @@ body.so-ver .btn-orange,body.so-ver .mais-wrap,body.so-ver #pend-topo{display:no
 /* ---------- busca única no topo ---------- */
 #busca-global{width:210px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;font:inherit;font-size:13px;background:#fff}
 #busca-global:focus{outline:none;border-color:#1c4fa0;width:280px}
-#bg-drop{display:none;position:absolute;top:calc(100% + 6px);right:0;width:360px;max-width:92vw;max-height:65vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(20,30,60,.18);z-index:9000;padding:6px}
+#bg-drop{display:none;position:absolute;top:calc(100% + 6px);left:0;width:360px;max-width:92vw;max-height:65vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 34px rgba(20,30,60,.18);z-index:9000;padding:6px}
 #bg-drop .bg-it{display:flex;gap:8px;align-items:baseline;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}
 #bg-drop .bg-it:hover{background:#eef3fb}
 #bg-drop .bg-it b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -634,16 +634,10 @@ details.lgbox[open] summary h3::before{content:'▾ '}
   <button onclick="irPara('logistica')"><span>🚚</span>Logística</button>
   <button onclick="irPara('calendario')"><span>📅</span>Calendário</button>
   <button onclick="escolherTV()"><span>📺</span>TV</button>
-  <button onclick="document.getElementById('busca-global').focus()"><span>🔎</span>Buscar</button>
+  <button onclick="irPara('quadro');setTimeout(()=>{ const g = document.getElementById('busca-global'); if(g) g.focus(); }, 120)"><span>🔎</span>Buscar</button>
 </nav>
 <div style="display:flex;align-items:center;gap:12px">
   <nav class="tabbar" id="tabs" style="flex:1"></nav>
-  <span id="bg-box" style="position:relative">
-    <input id="busca-global" placeholder="🔎 evento, placa, nome, cidade…" autocomplete="off"
-      oninput="bgBusca(this.value)" onfocus="bgBusca(this.value)"
-      onkeydown="if(event.key==='Escape'){this.value='';bgFechar();this.blur()} if(event.key==='Enter'){bgPrimeiro()}">
-    <div id="bg-drop"></div>
-  </span>
   <span class="syncpill off" id="sync-status" title="Estado do quadro compartilhado — toque para ver detalhes" style="cursor:pointer" onclick="abrirDiagNuvem()">carregando…</span>
 </div>
 
@@ -654,7 +648,13 @@ details.lgbox[open] summary h3::before{content:'▾ '}
     <div class="bar">
       <h1>Central de Planejamento Logístico <small id="versao-topo" style="font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.3px"></small></h1>
       <div class="periods" id="periods"></div>
-      <input class="search" id="busca" placeholder="Pesquisar evento...">
+      <span id="bg-box" style="position:relative">
+        <input id="busca-global" placeholder="🔎 evento, placa, nome, cidade…" autocomplete="off"
+          oninput="buscaDupla(this.value)" onfocus="bgBusca(this.value)"
+          onkeydown="if(event.key==='Escape'){this.value='';buscaDupla('');bgFechar();this.blur()} if(event.key==='Enter'){bgPrimeiro()}">
+        <div id="bg-drop"></div>
+      </span>
+      <input id="busca" type="hidden">
       <button class="pill" id="btn-pend" onclick="abrirPendencias()" title="Tudo o que precisa de ação, do mais urgente para o menos">🚨 Pendências</button>
       <button class="pill" id="btn-risco" onclick="abrirRisco()" title="Eventos com alguma seção no vermelho, do mais perto para o mais longe">⚠️ Em risco</button>
       <button class="pill" id="btn-filtros" onclick="toggleFiltros()" title="Fase, semáforo, ordem, datas e mais filtros">🔍 Filtros ▾</button>
@@ -2140,7 +2140,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 11:05';
+const VERSAO = '11/12 11:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -12913,10 +12913,16 @@ function toggleFiltros(){
   f.style.display = f.style.display === 'none' ? '' : 'none';
   atualizarBtnFiltros();
 }
+function buscaDupla(v){
+  bgBusca(v);
+  const b = document.getElementById('busca');
+  if(b && b.value !== v){ b.value = v; try{ b.dispatchEvent(new Event('input')); }catch(e){} }
+}
 function limparFiltros(){
   faseFiltro = ''; opFiltro = ''; semFiltro = ''; espFiltro = 'ativos';
   [['filtro-fase',''],['filtro-op',''],['filtro-sem',''],['filtro-esp','ativos']].forEach(([i,v])=>{ const e2 = document.getElementById(i); if(e2) e2.value = v; });
   const b = document.getElementById('busca'); if(b){ b.value = ''; try{ b.dispatchEvent(new Event('input')); }catch(e){} }
+  { const g = document.getElementById('busca-global'); if(g) g.value = ''; try{ bgFechar(); }catch(e){} }
   limparDatas();
   atualizarBtnFiltros();
   toast('Filtros limpos — mostrando tudo do período.');
@@ -17203,7 +17209,7 @@ function buscarDepois(valor, tambemJC){
   filaBusca = setTimeout(()=>{ renderQuadro(); if(tambemJC) renderQuadroJC(); }, 180);
 }
 document.getElementById('busca').addEventListener('input', e=>{ document.getElementById('busca-jc').value = e.target.value; buscarDepois(e.target.value, false); });
-document.getElementById('busca-jc').addEventListener('input', e=>{ document.getElementById('busca').value = e.target.value; buscarDepois(e.target.value, true); });
+document.getElementById('busca-jc').addEventListener('input', e=>{ document.getElementById('busca').value = e.target.value; const g = document.getElementById('busca-global'); if(g) g.value = e.target.value; buscarDepois(e.target.value, true); });
 
 let tid, acaoToast = null;
 function toast(msg, rotulo, acao){
