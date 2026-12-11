@@ -2140,7 +2140,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 10:20';
+const VERSAO = '11/12 11:05';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -5679,17 +5679,18 @@ function paginaRecebi(){
 }
 function paginaMotorista(){
   const [evId, fase, D, i] = decodeURIComponent(location.hash.replace(/^#motorista=/,'')).split('|');
-  const ev = eventos.find(e=>e.id===evId);
-  const x = ev ? (escalaDo(ev, fase).find(y=>y.i===+i) || {}) : {};
-  const v = veiculos.find(y=>y.id===x.v);
+  const _pa = String(evId).startsWith('pa:') ? (CONFIG.paradas || []).find(z=>z.id === String(evId).slice(3)) : null;
+  const ev = _pa ? paEvParada(_pa) : eventos.find(e=>e.id===evId);
+  const x = _pa ? {i:0, v:_pa.v || null, motorista:_pa.motorista || null, hora:_pa.hora || null} : (ev ? (escalaDo(ev, fase).find(y=>y.i===+i) || {}) : {});
+  const v = _pa ? veicParada(_pa.v) : veiculos.find(y=>y.id===x.v);
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const div = document.createElement('div');
   div.id = 'mot-page';
   div.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0f1733;color:#fff;font-family:Segoe UI,Arial,sans-serif;overflow:auto;padding:22px 18px';
-  const hs = ev ? horariosSaida(ev, fase, D) : null;
+  const hs = (function(){ try{ return ev && !_pa ? horariosSaida(ev, fase, D) : null; }catch(e){ return null; } })();
   div.innerHTML = !ev ? '<h2>Viagem não encontrada</h2><p>Pode ser a internet do celular. Toque em tentar de novo; se continuar assim, peça um link novo para a logística.</p>'+
       '<button onclick="location.reload()" style="display:block;width:100%;margin-top:18px;padding:18px;font-size:19px;font-weight:800;border:0;border-radius:14px;background:#f0851e;color:#fff">🔄 TENTAR DE NOVO</button>' :
-    '<div style="font-size:14px;color:#aab4d4">'+(fase==='desm'?'📤 DESMONTAGEM':'🔨 MONTAGEM')+' · '+rotDia(D)+'</div>'+
+    '<div style="font-size:14px;color:#aab4d4">'+(_pa ? '🧭 PARADA AVULSA' : (fase==='desm'?'📤 DESMONTAGEM':'🔨 MONTAGEM'))+' · '+rotDia(D)+(_pa && _pa.hora ? ' · às '+_pa.hora : '')+'</div>'+
     '<h1 style="font-size:26px;margin:6px 0 4px">'+esc(ev.nome)+'</h1>'+
     (x.motorista ? '<div style="font-size:30px;font-weight:800;color:#ffd79a;margin:2px 0 8px;line-height:1.1">🧑‍✈️ '+esc(x.motorista)+'</div>' : '')+
     '<div style="font-size:16px;color:#dfe6ff">📍 '+esc(destinoTexto(ev) || '—')+'</div>'+
@@ -5700,7 +5701,7 @@ function paginaMotorista(){
         if(!r || r.paradas.length < 2) return '';
         return '<div style="margin-top:10px;background:#1b2750;border-radius:12px;padding:10px 13px;font-size:15.5px;line-height:1.7"><b style="color:#ffd79a">🧭 Roteiro de hoje — '+r.paradas.length+' paradas</b><br>'+
           r.paradas.map((p,k)=>(k+1)+'º '+(p.extra
-            ? '📦 '+esc(p.titulo)+(p.local ? ' <small style="color:#9fb0dd">📍 '+esc(p.local)+'</small>' : '')+(p.sai ? ' — às '+p.sai : '')
+            ? '📦 '+esc(p.titulo)+(p.local ? ' <small style="color:#9fb0dd">📍 '+esc(p.local)+'</small>' : '')+(p.sai ? ' — às '+p.sai : '')+(('pa:'+p.id)===evId ? ' <b style="color:#f0a93c">⬅ você está nesta</b>' : '')
             : (p.manut?'🔧':p.fase==='desm'?'📤':'🔨')+' '+esc(p.ev.nome)+
               (p.jaLocal ? ' <small style="color:#9fb0dd">(volta do local)</small>' : (p.sai ? ' — sai '+p.sai : ''))+
               ((p.ev.id===evId && p.fase===fase) ? ' <b style="color:#f0a93c">⬅ você está nesta</b>' : ''))).join('<br>')+
@@ -9498,6 +9499,15 @@ function htmlViagensVivas(){
         linhas.push({D, o, x, l, st: statusVivo(o.ev, x, D, l)});
       });
     });
+    /* paradas avulsas com link de motorista: mesmo acompanhamento */
+    paradasAvulsas(D).forEach(p=>{
+      const key = ['pa:'+p.id, 'mont', D, '0'].join('|');
+      let l = LOCS[key] || null; if(l && Date.now() - (l.t||0) >= 30*3600*1000) l = null;
+      if(D !== HOJE && !l) return;
+      const evF = paEvParada(p);
+      const x = {i:0, v: veicParada(p.v) || {id:'', tipo:'', placa:'a definir'}, motorista: p.motorista || null, fase:'mont', hora: p.hora || null};
+      linhas.push({D, o:{ev:evF, fase:'mont'}, x, l, st: statusVivo(evF, x, D, l), pa: p.id});
+    });
   });
   const peso = t => /🚚/.test(t) ? 0 : /👀/.test(t) ? 1 : /⚪/.test(t) ? 2 : /✅/.test(t) ? 3 : 4;
   linhas.sort((a,b)=>peso(a.st.txt) - peso(b.st.txt) || a.D.localeCompare(b.D));
@@ -9508,8 +9518,8 @@ function htmlViagensVivas(){
     const quando = z.D === HOJE ? 'hoje' : (z.D === somaDiaISO(HOJE,1) ? 'amanhã' : rotDia(z.D));
     return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)">'+
       '<span style="min-width:116px;font-size:20px;font-weight:800;color:var(--ink2)">🧑‍✈️ '+_lgEsc(z.x.motorista || 'sem motorista')+'</span>'+
-      '<span style="flex:1;min-width:210px;font-size:12.5px"><a href="#" onclick="event.preventDefault();verEvento(\''+z.o.ev.id+'\')" style="font-weight:700;color:var(--ink2)">'+_lgEsc(z.o.ev.nome)+'</a>'+
-        '<small style="color:var(--muted);display:block">'+(fz==='desm'?'📤 desmontagem':'🔨 montagem')+' '+quando+' · '+_lgEsc(z.x.v.tipo+' '+z.x.v.placa)+(hs?' · sai '+hs.saida:'')+'</small></span>'+
+      '<span style="flex:1;min-width:210px;font-size:12.5px"><a href="#" onclick="event.preventDefault();'+(z.pa ? 'abrirParadaAvulsa(null,null,\''+z.pa+'\')' : 'verEvento(\''+z.o.ev.id+'\')')+'" style="font-weight:700;color:'+(z.pa?'#5b3fa8':'var(--ink2)')+'">'+_lgEsc(z.o.ev.nome)+'</a>'+
+        '<small style="color:var(--muted);display:block">'+(z.pa ? '🧭 parada avulsa' : (fz==='desm'?'📤 desmontagem':'🔨 montagem'))+' '+quando+' · '+_lgEsc((z.x.v.tipo||'')+' '+(z.x.v.placa||''))+(hs?' · sai '+hs.saida:(z.pa && z.x.hora ? ' · às '+z.x.hora : ''))+'</small></span>'+
       '<b style="font-size:12.5px;color:'+z.st.cor+';min-width:230px">'+z.st.txt+'</b>'+
       '<span style="display:flex;gap:6px">'+
         (function(){ const c = z.l && z.l.chk; if(!c) return '';
@@ -9518,9 +9528,18 @@ function htmlViagensVivas(){
             : '<span class="tag" style="color:#0f8a4d;font-weight:800" title="Checklist do caminhão: tudo certo'+(c.km?' · KM '+c.km:'')+'">📋 ✔</span>'; })()+
         '<button class="mini" title="Ver os checklists deste caminhão" onclick="abrirChecklists(\''+z.x.v.id+'\')">📋</button>'+
         '<button class="mini" title="Fotos da carga tiradas pelo motorista" onclick="abrirFotosViagem(\''+[z.o.ev.id, fz, z.D, z.x.i].join('|')+'\',\''+_lgEsc(z.o.ev.nome).replace(/'/g,'')+'\')">📸</button>'+
-        (z.l && z.l.lat != null ? '<a class="mini" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/search/?api=1&query='+z.l.lat+','+z.l.lon+'">🗺 onde está</a>' : '')+
-        '<button class="mini" title="Mandar de novo o link do motorista" onclick="enviarLinkMotorista(\''+z.o.ev.id+'\',\''+fz+'\',\''+z.D+'\','+z.x.i+')">📲 link</button>'+
-        '<button class="mini" title="Copiar a logística desta viagem" onclick="copiarViagem(\''+z.o.ev.id+'\',\''+fz+'\','+z.x.i+')">📋</button>'+
+        (function(){
+          if(z.l && z.l.lat != null) return '<a class="mini" style="text-decoration:none" target="_blank" href="https://www.google.com/maps/search/?api=1&query='+z.l.lat+','+z.l.lon+'">🗺 onde está</a>';
+          if(!z.l) return '';
+          /* abriu o link mas o celular não mandou GPS: avisa e mostra pelo menos o destino */
+          let m = ''; try{ m = linkMapa(z.o.ev); }catch(e){}
+          return (m ? '<a class="mini" style="text-decoration:none" target="_blank" href="'+m+'" title="O celular não está mandando a posição — abrindo o endereço do destino">🗺 destino</a>' : '')+
+            '<span class="tag" style="color:#b0483c;font-weight:800" title="O celular do motorista não mandou a posição. Peça para ele abrir o link da viagem e deixar a localização LIGADA (Permitir sempre).">📵 sem GPS</span>';
+        })()+
+        (z.pa
+          ? '<button class="mini" title="Mandar esta parada pro WhatsApp do motorista (com o link de INICIAR VIAGEM)" onclick="zapParada(\''+z.pa+'\')">📲 link</button>'
+          : '<button class="mini" title="Mandar de novo o link do motorista" onclick="enviarLinkMotorista(\''+z.o.ev.id+'\',\''+fz+'\',\''+z.D+'\','+z.x.i+')">📲 link</button>'+
+            '<button class="mini" title="Copiar a logística desta viagem" onclick="copiarViagem(\''+z.o.ev.id+'\',\''+fz+'\','+z.x.i+')">📋</button>')+
       '</span>'+
       tempoPills(hs, z.l, z.o.ev, fz)+
       (function(){   /* recados que o motorista mandou */
@@ -9735,6 +9754,16 @@ function veicParada(id){
   if(String(id).startsWith('cav:')){ const c = cavaloObj(String(id).slice(4)); return c ? {id:'cav:'+c.id, tipo:'CAVALO', placa:c.placa, cavalo:true, cid:c.id} : null; }
   return veiculos.find(x=>x.id===id) || null;
 }
+/* a parada avulsa vira um "evento" só para a página do motorista e o acompanhamento ao vivo */
+function paEvParada(p){
+  const evL = p.ev ? eventos.find(z=>z.id===p.ev) : null;
+  return Object.assign({}, evL || {}, {
+    id: 'pa:' + p.id, nome: '📦 ' + p.titulo, mont: p.dia, desm: '',
+    local: p.local || (evL && evL.local) || '', esp: null, manutPai: null,
+    veiculos: [], escala: [], veiculosD: null, escalaD: null, fretes: [],
+    fica: null, ficaD: null, ficaV: null, cavalos: null, cargaViagem: null, permanece: false
+  });
+}
 function paradasAvulsas(D, vid){
   return (CONFIG.paradas || []).filter(p=>p && p.dia === D && (!vid || p.v === vid));
 }
@@ -9895,6 +9924,10 @@ function msgParadaMotorista(p){
         ? '📦 ' + x.titulo + (x.sai ? ' — às ' + x.sai : '') + (x.id === p.id ? '  ⬅ esta mensagem' : '')
         : (x.manut ? '🔧' : x.fase==='desm' ? '📤' : '🔨') + ' ' + x.ev.nome + (x.jaLocal ? ' (volta do local)' : (x.sai ? ' — sai ' + x.sai : '')))));
     }
+  }catch(e){}
+  try{
+    const b = baseCentral();
+    if(b){ L.push(''); L.push('📡 Antes de sair, abra e toque em INICIAR VIAGEM: ' + b + '#motorista=' + encodeURIComponent(['pa:'+p.id, 'mont', p.dia, 0].join('|'))); }
   }catch(e){}
   return L.join('\n');
 }
@@ -10932,8 +10965,9 @@ function tvLogHtml(){
   return '<div style="font-size:26px;font-weight:800;margin-bottom:14px">🚚 LOGÍSTICA DE HOJE <span style="font-weight:500;color:#9fb0dd;font-size:19px">· '+fmtD(HOJE)+'</span></div>'+
     sec('SAEM HOJE — ' + saem.length, bSaem)+
     (function(){ const L = paradasAvulsas(HOJE).slice().sort((a,b)=>String(a.hora||'99').localeCompare(String(b.hora||'99')));
-      return sec('🧭 PARADAS AVULSAS — ' + L.length, L.map(p=>{ const v = veiculos.find(y=>y.id===p.v);
-        return cartao('<b style="font-size:20px;min-width:210px">🚚 '+esc(v ? v.tipo+' '+v.placa : '')+'</b>'+
+      return sec('🧭 PARADAS AVULSAS — ' + L.length, L.map(p=>{ const v = veicParada(p.v);
+        return cartao('<b style="font-size:20px;min-width:210px">'+(v && v.cavalo ? '🚛 ' : '🚚 ')+esc(v ? v.tipo+' '+v.placa : 'caminhão a definir')+'</b>'+
+          (p.motorista ? '<span style="font-size:18px;color:#ffd79a;font-weight:700">🧑‍✈️ '+esc(p.motorista)+'</span>' : '')+
           '<span style="flex:1;font-size:18px">📦 '+esc(p.titulo)+(p.local ? ' <span style="color:#9fb0dd">· 📍 '+esc(p.local)+'</span>' : '')+(p.obs ? ' <span style="color:#9fb0dd">· 📝 '+esc(p.obs)+'</span>' : '')+'</span>'+
           (p.hora ? '<span style="font-size:17px;color:#cdd8f5">às '+p.hora+'</span>' : '')); }).join('')); })()+
     sec('🚛 CAVALOS NO LOCAL — ' + (cavs||[]).length, bCav)+
@@ -15407,8 +15441,8 @@ function renderCadastros(){
   if(pa){
     const linhas = [];
     [['equipe','Equipe'],['produtor','Produtor']].forEach(([tipo, rot])=>{
-      Object.keys(APRENDA[tipo]).forEach(sig=>{
-        Object.keys(APRENDA[tipo][sig]).forEach(nome=>{
+      Object.keys(APRENDA[tipo] || {}).forEach(sig=>{
+        Object.keys(APRENDA[tipo][sig] || {}).forEach(nome=>{
           linhas.push({rot, sig, nome, n: APRENDA[tipo][sig][nome]});
         });
       });
