@@ -1199,6 +1199,8 @@ details.lgbox[open] summary h3::before{content:'▾ '}
         <div id="sb-pessoas" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;max-height:150px;overflow:auto"></div>
         <div style="font-size:12.5px;color:var(--muted);margin:10px 0 4px">🚚 Motoristas que ficam na base:</div>
         <div id="sb-motoristas" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;max-height:110px;overflow:auto"></div>
+        <div style="font-size:12.5px;color:var(--muted);margin:10px 0 4px">🚛 Caminhão que sai com eles (se o serviço usar caminhão):</div>
+        <div id="sb-veics" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;max-height:110px;overflow:auto"></div>
         <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn-orange" onclick="addBase()">+ Lançar serviço na base</button></div>
       </div>
       <div id="sb-lista"></div>
@@ -2140,7 +2142,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 11:20';
+const VERSAO = '11/12 11:40';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -11641,7 +11643,7 @@ function renderLinha(){
   const cab = '<tr><th class="nm">Evento</th>'+dias.map(d=>{ const dt = new Date(d+'T12:00'), fds = [0,6].includes(dt.getDay()); return '<th class="'+(fds?'fds ':'')+(d===HOJE?'hj':'')+'">'+SEM1[dt.getDay()]+'<br>'+d.slice(8)+(d.slice(8)==='01'||d===dias[0]?'<br><span style="font-size:9px">'+['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][dt.getMonth()]+'</span>':'')+'</th>'; }).join('')+'</tr>';
   const rod = '<tr><td class="nm" style="font-size:11px;color:var(--muted);font-weight:600">Equipes nossas em campo<br><small>(de '+nossasEq+')</small></td>'+dias.map(d=>{ const q = (emCampo[d]||new Set()).size; return '<td class="'+(d===HOJE?'hj':'')+'" style="color:'+(q > nossasEq ? '#c0392b' : q === nossasEq && q ? '#a86412' : q ? 'var(--ink)' : 'var(--line)')+'" title="'+q+' operação(ões) da casa em '+fmtD(d).slice(0,5)+'">'+(q||'·')+'</td>'; }).join('')+'</tr>';
   const linhasBase = (CONFIG.servicosBase||[]).filter(s=>(s.fim||s.ini) >= ini && s.ini <= fim).map(s=>{ const ds = new Set(diasBase(s));
-    return '<tr><td class="nm" onclick="fechar(\'ov-linha\');abrirBase()"><b>🏠 SERVIÇO NA BASE</b><small>'+esc(s.oque||'')+(horaBase(s)?' · 🕐 '+horaBase(s):'')+' · '+esc([s.equipe, ...(s.pessoas||[]), ...motoristasBase(s).map(m=>'🚚 '+m)].filter(Boolean).join(', '))+'</small></td>'+
+    return '<tr><td class="nm" onclick="fechar(\'ov-linha\');abrirBase()"><b>🏠 SERVIÇO NA BASE</b><small>'+esc(s.oque||'')+(horaBase(s)?' · 🕐 '+horaBase(s):'')+' · '+esc([s.equipe, ...(s.pessoas||[]), ...motoristasBase(s).map(m=>'🚚 '+m), ...veiculosBase(s).map(v=>v.tipo+' '+v.placa)].filter(Boolean).join(', '))+'</small></td>'+
       dias.map(d=>'<td class="dc'+([0,6].includes(new Date(d+'T12:00').getDay())?' fds':'')+(d===HOJE?' hj':'')+'">'+(ds.has(d)?'<span class="bm" style="background:#a8783a"></span>':'')+'</td>').join('')+'</tr>'; }).join('');
   box.innerHTML = '<div class="lt-wrap"><table class="lt"><thead>'+cab+'</thead><tbody>'+linhas+linhasBase+'</tbody><tfoot>'+rod+'</tfoot></table></div>'+
     '<div style="font-size:12px;color:var(--muted);margin-top:8px">A última linha conta montagens e desmontagens da casa no dia: <b style="color:#a86412">laranja</b> = todas as equipes ocupadas, <b style="color:#c0392b">vermelho</b> = mais operação que equipe. Clique numa barra para abrir o evento.</div>';
@@ -11876,9 +11878,13 @@ function abrirBase(){
   const pm = document.getElementById('sb-motoristas');
   if(pm) pm.innerHTML = motoristas.map(m=>'<label style="display:flex;gap:5px;align-items:center"><input type="checkbox" class="sb-m" value="'+String(m.nome).replace(/"/g,'&quot;')+'"> '+m.nome+(m.situacao && m.situacao!=='Ativo' ? ' <small style="color:var(--muted)">('+m.situacao+')</small>' : '')+'</label>').join('') || '<small style="color:var(--muted)">nenhum motorista cadastrado</small>';
   if(pb) pb.innerHTML = todosMontadores().map(t=>'<label style="display:flex;gap:5px;align-items:center"><input type="checkbox" class="sb-p" value="'+t.nome.replace(/"/g,'&quot;')+'"> '+t.nome+' <small style="color:var(--muted)">'+(t.equipe==='piloto'?'piloto':t.equipe)+'</small></label>').join('');
+  const pv = document.getElementById('sb-veics');
+  if(pv) pv.innerHTML = [...veiculos.map(v=>({id:v.id, rot:v.tipo+' '+v.placa})), ...listaCavalos().map(c=>({id:'cav:'+c.id, rot:'🚛 CAVALO '+c.placa}))]
+    .map(v=>'<label style="display:flex;gap:5px;align-items:center"><input type="checkbox" class="sb-v" value="'+String(v.id).replace(/"/g,'&quot;')+'"> '+v.rot+'</label>').join('') || '<small style="color:var(--muted)">nenhum caminhão cadastrado</small>';
   renderBase();
   document.getElementById('ov-base').classList.add('on');
 }
+function veiculosBase(s){ return ((s && s.veiculos) || []).map(veicParada).filter(Boolean); }
 function renderBase(){
   const box = document.getElementById('sb-lista'); if(!box) return;
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -11887,9 +11893,15 @@ function renderBase(){
   box.innerHTML = L.map(s=>{
     const choques = eventos.filter(e=>!e.esp && e.mont && (pessoasNaEscala(e).some(p=>!p.prod && pessoasBase(s).includes(p.nome) && diasDe(e, p.nome).some(d=>diasBase(s).includes(d)))
       || motoristasBase(s).some(m=>ocupadoEmEv(e, 'mo', m, diasBase(s)))));
+    const vchoques = eventos.filter(e=>{ if(e.esp || !e.mont) return false;
+      return (s.veiculos||[]).some(vid=>['mont','desm'].some(f=>{ let fr = []; try{ fr = frotaDo(e, f); }catch(e2){}
+        if(!fr.some(v2=>v2===vid || (v2 && v2.id===vid))) return false;
+        let ds = []; try{ ds = e.permanece ? diasVeiculo(e) : (f==='desm' ? diasEntre(e.desm, fimDesm(e)) : diasEntre(e.mont, fimMont(e))); }catch(e2){}
+        return ds.some(d=>diasBase(s).includes(d)); })); });
     return '<div class="row" style="align-items:flex-start;gap:12px"><span style="min-width:110px"><b>'+fmtD(s.ini).slice(0,5)+(s.fim && s.fim!==s.ini?' a '+fmtD(s.fim).slice(0,5):'')+'</b><br><small style="color:var(--muted)">'+diasBase(s).length+' dia(s)'+(horaBase(s)?' · 🕐 '+horaBase(s):'')+'</small></span>'+
-      '<span style="flex:1"><b>🏠 '+esc(s.oque||'Serviço na base')+'</b><br><small>'+(s.equipe?'👷 Equipe <b>'+esc(s.equipe)+'</b> (inteira)':'')+((s.pessoas||[]).length?(s.equipe?' + ':'')+esc(s.pessoas.join(', ')):'')+(motoristasBase(s).length?((s.equipe||(s.pessoas||[]).length)?'<br>':'')+'🚚 '+esc(motoristasBase(s).join(', ')):'')+'</small>'+
-        (choques.length ? '<br><small style="color:#c0392b;font-weight:700">⚠ escalado(s) também em: '+choques.map(e=>esc(e.nome)).join(', ')+'</small>' : '')+'</span>'+
+      '<span style="flex:1"><b>🏠 '+esc(s.oque||'Serviço na base')+'</b><br><small>'+(s.equipe?'👷 Equipe <b>'+esc(s.equipe)+'</b> (inteira)':'')+((s.pessoas||[]).length?(s.equipe?' + ':'')+esc(s.pessoas.join(', ')):'')+(motoristasBase(s).length?((s.equipe||(s.pessoas||[]).length)?'<br>':'')+'🚚 '+esc(motoristasBase(s).join(', ')):'')+(veiculosBase(s).length?' <b style="color:#1c4fa0">· '+esc(veiculosBase(s).map(v=>(v.cavalo?'🚛 ':'')+v.tipo+' '+v.placa).join(', '))+'</b>':'')+'</small>'+
+        (choques.length ? '<br><small style="color:#c0392b;font-weight:700">⚠ escalado(s) também em: '+choques.map(e=>esc(e.nome)).join(', ')+'</small>' : '')+
+        (vchoques.length ? '<br><small style="color:#c0392b;font-weight:700">⚠ caminhão também escalado em: '+vchoques.map(e=>esc(e.nome)).join(', ')+'</small>' : '')+'</span>'+
       '<button class="mini danger" onclick="rmBase(\''+s.id+'\')">✕</button></div>';
   }).join('');
 }
@@ -11898,13 +11910,14 @@ function addBase(){
   const ini = g('sb-ini'), fim = g('sb-fim') || ini, equipe = g('sb-eq');
   const pessoas = [...document.querySelectorAll('.sb-p')].filter(x=>x.checked).map(x=>x.value);
   const mots = [...document.querySelectorAll('.sb-m')].filter(x=>x.checked).map(x=>x.value);
+  const veics = [...document.querySelectorAll('.sb-v')].filter(x=>x.checked).map(x=>x.value);
   if(!ini) return toast('Escolha a data.');
   if(!equipe && !pessoas.length && !mots.length) return toast('Escolha a equipe, as pessoas ou os motoristas.');
   let quem = ''; try{ quem = localStorage.getItem('cpl:quem') || ''; }catch(e){}
-  CONFIG.servicosBase = [...(CONFIG.servicosBase||[]), {id: Date.now().toString(36), oque: g('sb-oque').trim() || 'Manutenção', ini: fim < ini ? fim : ini, fim: fim < ini ? ini : fim, h1: g('sb-h1') || null, h2: g('sb-h2') || null, equipe: equipe || null, pessoas, motoristas: mots, quem, t: Date.now()}];
+  CONFIG.servicosBase = [...(CONFIG.servicosBase||[]), {id: Date.now().toString(36), oque: g('sb-oque').trim() || 'Manutenção', ini: fim < ini ? fim : ini, fim: fim < ini ? ini : fim, h1: g('sb-h1') || null, h2: g('sb-h2') || null, equipe: equipe || null, pessoas, motoristas: mots, veiculos: veics, quem, t: Date.now()}];
   const o = document.getElementById('sb-oque'); if(o) o.value = '';
   ['sb-h1','sb-h2'].forEach(k=>{ const x = document.getElementById(k); if(x) x.value = ''; });
-  document.querySelectorAll('.sb-p,.sb-m').forEach(x=>x.checked=false);
+  document.querySelectorAll('.sb-p,.sb-m,.sb-v').forEach(x=>x.checked=false);
   salvar(); marcarPlanoSujo(); renderQuadro(); renderBase();
   toast('🏠 Serviço na base lançado — a IA não escala essa gente em evento nesses dias.');
 }
@@ -11913,12 +11926,12 @@ function baseHojeHtml(){
   const L = (CONFIG.servicosBase||[]).filter(s=>(s.fim||s.ini) >= HOJE && s.ini <= somaDiaISO(HOJE, 13));
   if(!L.length) return '';
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  return '<div class="base-lin">🏠 <b>Serviço na base:</b> '+L.map(s=>'<span onclick="abrirBase()" style="cursor:pointer">'+fmtD(s.ini).slice(0,5)+(s.fim&&s.fim!==s.ini?'–'+fmtD(s.fim).slice(0,5):'')+(horaBase(s)?' '+horaBase(s):'')+' · '+esc([s.equipe, ...(s.pessoas||[]), ...motoristasBase(s).map(m=>'🚚 '+m)].filter(Boolean).join(', '))+' — '+esc(s.oque||'')+'</span>').join('')+'</div>';
+  return '<div class="base-lin">🏠 <b>Serviço na base:</b> '+L.map(s=>'<span onclick="abrirBase()" style="cursor:pointer">'+fmtD(s.ini).slice(0,5)+(s.fim&&s.fim!==s.ini?'–'+fmtD(s.fim).slice(0,5):'')+(horaBase(s)?' '+horaBase(s):'')+' · '+esc([s.equipe, ...(s.pessoas||[]), ...motoristasBase(s).map(m=>'🚚 '+m), ...veiculosBase(s).map(v=>v.tipo+' '+v.placa)].filter(Boolean).join(', '))+' — '+esc(s.oque||'')+'</span>').join('')+'</div>';
 }
 function baseTV(D, curto){
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   return baseDoDia(D).map(s=>'<div class="tv-cont" style="border-left-color:#a8783a">🏠 <b>SERVIÇO NA BASE</b>'+(horaBase(s)?' · 🕐 '+horaBase(s):'')+' — '+esc(s.oque||'')+
-    '<div class="tv-lin" style="'+(curto?'font-size:13.5px;margin-top:4px':'')+'">'+[pessoasBase(s).length ? '👷 '+(s.equipe?'<b>'+esc(s.equipe)+'</b>: ':'')+esc(pessoasBase(s).join(', ')) : '', motoristasBase(s).length ? '🚚 motorista: <b>'+esc(motoristasBase(s).join(', '))+'</b>' : ''].filter(Boolean).join(' · ')+'</div></div>').join('');
+    '<div class="tv-lin" style="'+(curto?'font-size:13.5px;margin-top:4px':'')+'">'+[pessoasBase(s).length ? '👷 '+(s.equipe?'<b>'+esc(s.equipe)+'</b>: ':'')+esc(pessoasBase(s).join(', ')) : '', motoristasBase(s).length ? '🚚 motorista: <b>'+esc(motoristasBase(s).join(', '))+'</b>' : '', veiculosBase(s).length ? '🚛 <b>'+esc(veiculosBase(s).map(v=>v.tipo+' '+v.placa).join(', '))+'</b>' : ''].filter(Boolean).join(' · ')+'</div></div>').join('');
 }
 
 /* ===== FOLGAS E FÉRIAS DA ESCALA DE MONTADORES ===== */
@@ -18497,7 +18510,8 @@ function baseFixaTV(){
   const texto = '🏠 <b>NA BASE HOJE:</b> ' + L.map(s=>{
     const quem = [s.equipe ? 'equipe <b>' + esc(s.equipe) + '</b>' + (membrosDe(s.equipe).length ? ' +' + membrosDe(s.equipe).length : '') : '',
       (s.pessoas||[]).filter(p2=>!s.equipe || !membrosDe(s.equipe).includes(p2)).map(esc).join(', '),
-      motoristasBase(s).length ? '🚚 ' + motoristasBase(s).map(esc).join(', ') : ''].filter(Boolean).join(' · ');
+      motoristasBase(s).length ? '🚚 ' + motoristasBase(s).map(esc).join(', ') : '',
+      veiculosBase(s).length ? veiculosBase(s).map(v=>(v.cavalo?'🚛 ':'🚚 ')+esc(v.tipo+' '+v.placa)).join(' · ') : ''].filter(Boolean).join(' · ');
     return (horaBase(s) ? '<span style="opacity:.8">' + horaBase(s) + '</span> ' : '') + '<b>' + quem + '</b> — ' + esc(s.oque || 'Serviço na base');
   }).join(' &nbsp;|&nbsp; ');
   box.innerHTML = '<span class="tv-basefx-caixa">' + texto + '</span>';
