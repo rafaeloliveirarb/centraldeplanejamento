@@ -2146,7 +2146,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '11/12 14:45';
+const VERSAO = '14/12 10:15';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -7102,7 +7102,33 @@ function avisosPico(){
    a escala, as diárias, a agenda e a Tela do galpão). Quem não está em nenhuma segue a montagem toda. */
 const ETAPAS_PADRAO = ['Estrutura','Piso','Cobertura e lona','Fechamento','Elétrica','Hidráulica','Acabamento'];
 const ETAPAS_PADRAO_D = ['Desligar elétrica','Tirar lona e cobertura','Desmontar estrutura','Piso e carregamento'];
-function etapasDaPessoa(ev, nome, fase){ return (ev.etapas||[]).filter(x=>x.ini && (x.pessoas||[]).includes(nome) && (fase===undefined || (fase==='desm') === (x.fase==='desm'))); }
+/* ===== 🧩 frentes de trabalho: cada etapa pode ter a SUA equipe e o SEU produtor
+   (ex.: equipe Jardel no palco e equipe Jailson no octanorm, no mesmo evento) ===== */
+function membrosEtapa(ev, et){
+  const out = new Set(et && et.pessoas ? et.pessoas : []);
+  if(et && et.equipe && et.equipe !== EQUIPE_TERC){ out.add(et.equipe); membrosDe(et.equipe).forEach(n=>out.add(n)); }
+  return [...out];
+}
+function frentesDo(ev, fase){
+  return (ev.etapas||[]).filter(x=>(x.equipe || x.produtor) && (fase===undefined || (fase==='desm') === (x.fase==='desm')));
+}
+function equipesDoEv(ev){
+  const out = [], eq = ev.equipe || plano(ev).equipe;
+  if(eq) out.push(eq);
+  (ev.etapas||[]).forEach(et=>{ if(et.equipe && !out.includes(et.equipe)) out.push(et.equipe); });
+  return out;
+}
+function produtoresDo(ev){
+  const out = [], p = produtorDo(ev);
+  if(p && p !== SEM_PRODUTOR) out.push(p);
+  (ev.etapas||[]).forEach(et=>{ if(et.produtor && et.produtor !== SEM_PRODUTOR && !out.includes(et.produtor)) out.push(et.produtor); });
+  return out;
+}
+/* "Palco: Jardel · Octanorm: Jailson" — só as frentes que têm equipe própria */
+function textoFrentes(ev, sep){
+  return frentesDo(ev).filter(x=>x.equipe).map(x=>x.nome + ': ' + (x.equipe === EQUIPE_TERC ? '🤝 terceirizada' : x.equipe)).join(sep || ' · ');
+}
+function etapasDaPessoa(ev, nome, fase){ return (ev.etapas||[]).filter(x=>x.ini && membrosEtapa(ev, x).includes(nome) && (fase===undefined || (fase==='desm') === (x.fase==='desm'))); }
 function etapasNoDia(ev, D){ return (ev.etapas||[]).filter(x=>x.ini && D >= x.ini && D <= (x.fim || x.ini)); }
 function txtEtapasDia(ev, D){
   return etapasNoDia(ev, D).map(x=>x.nome + ((x.pessoas||[]).length ? ' — ' + x.pessoas.join(', ') : '')).join(' · ');
@@ -7199,12 +7225,13 @@ function blocoEtapasFase(ev, fase){
   const cores = dz ? ['#e4483c','#b8860b','#8e44ad','#1c4fa0','#0aa5a8'] : ['#1c4fa0','#f0851e','#17a05e','#8e44ad','#0aa5a8','#c2185b','#b8860b','#e4483c'];
   const gantt = E.length && jan.length ? '<div style="overflow-x:auto;margin:10px 0 4px"><table style="border-collapse:separate;border-spacing:2px;font-size:11px"><thead><tr><th style="text-align:left;padding:2px 6px;color:var(--muted);font-weight:600">Etapa</th>'+
       jan.map(d=>'<th style="padding:2px 4px;color:'+(dm.includes(d)?'var(--ink2)':'#b0483c')+';font-weight:600;white-space:nowrap">'+fmtD(d).slice(0,5)+'<br><small style="font-weight:500">'+['dom','seg','ter','qua','qui','sex','sáb'][new Date(d+'T12:00').getDay()]+'</small></th>').join('')+'</tr></thead><tbody>'+
-      E.map((x,i)=>'<tr><td style="padding:2px 6px;white-space:nowrap;font-weight:700">'+esc(x.nome)+'</td>'+jan.map(d=>{ const on = x.ini && d >= x.ini && d <= (x.fim||x.ini);
-        return '<td title="'+(on ? esc(x.nome)+' — '+esc((x.pessoas||[]).join(', ') || 'ninguém') : '')+'" style="height:18px;min-width:46px;border-radius:4px;background:'+(on ? cores[i % cores.length] : '#f1f3f7')+';color:#fff;text-align:center;font-weight:700">'+(on ? (x.pessoas||[]).length : '')+'</td>'; }).join('')+'</tr>').join('')+
+      E.map((x,i)=>{ const gente = membrosEtapa(ev, x);
+        return '<tr><td style="padding:2px 6px;white-space:nowrap;font-weight:700">'+esc(x.nome)+(x.equipe ? ' <small style="font-weight:600;color:var(--blue)">'+esc(x.equipe === EQUIPE_TERC ? 'terc.' : x.equipe)+'</small>' : '')+'</td>'+jan.map(d=>{ const on = x.ini && d >= x.ini && d <= (x.fim||x.ini);
+        return '<td title="'+(on ? esc(x.nome)+' — '+esc(gente.join(', ') || 'ninguém') : '')+'" style="height:18px;min-width:46px;border-radius:4px;background:'+(on ? cores[i % cores.length] : '#f1f3f7')+';color:#fff;text-align:center;font-weight:700">'+(on ? gente.length : '')+'</td>'; }).join('')+'</tr>'; }).join('')+
       '</tbody></table><small style="color:var(--muted)">número na barra = pessoas na etapa no dia'+(jan.some(d=>!dm.includes(d)) ? ' · <b style="color:#b0483c">datas em vermelho estão fora da '+(dz?'desmontagem':'montagem')+'</b>' : '')+'</small></div>' : '';
-  const sem = time.filter(n=>!E.some(x=>(x.pessoas||[]).includes(n)));
+  const sem = time.filter(n=>!E.some(x=>membrosEtapa(ev, x).includes(n)));
   const padr = dz ? ETAPAS_PADRAO_D : ETAPAS_PADRAO;
-  return '<div class="sec"><h4 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">🧩 ETAPAS DA '+(dz?'DESMONTAGEM':'MONTAGEM')+' <span style="font-weight:500;color:var(--muted);font-size:12px;text-transform:none;letter-spacing:0">cada etapa com o seu período e a sua gente</span><span style="flex:1"></span>'+
+  return '<div class="sec" style="border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-top:10px"><h4 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">🧩 FRENTES DA '+(dz?'DESMONTAGEM':'MONTAGEM')+' <span style="font-weight:500;color:var(--muted);font-size:12px;text-transform:none;letter-spacing:0">cada frente com o seu período, a sua equipe e o seu produtor</span><span style="flex:1"></span>'+
       (dz ? '' : '<button class="mini" onclick="sugerirEtapas(\''+ev.id+'\')">✨ Sugerir pelas estruturas</button>')+'</h4>'+
     (E.length ? E.map((x,i)=>{ const gi = idxDe(x);
       return '<div style="border:1px solid var(--line);border-left:5px solid '+cores[i % cores.length]+';border-radius:9px;padding:9px 11px;margin-bottom:8px">'+
@@ -7214,9 +7241,23 @@ function blocoEtapasFase(ev, fase){
         '<label style="font-size:12px">até <input type="date" style="'+inp+'" value="'+(x.fim||'')+'" onchange="setEtapa(\''+ev.id+'\','+gi+',\'fim\',this.value)"></label>'+
         '<input style="'+inp+';flex:1;min-width:140px" placeholder="observação (ex.: fornecedor, material que precisa estar pronto)" value="'+esc(x.obs)+'" onchange="setEtapa(\''+ev.id+'\','+gi+',\'obs\',this.value)">'+
         '<button class="mini danger" onclick="removerEtapa(\''+ev.id+'\','+gi+')">✕</button></div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px">'+
+        '<label style="font-size:12px;color:var(--muted)">👷 equipe desta frente '+
+          '<select style="'+inp+'" onchange="setEtapa(\''+ev.id+'\','+gi+',\'equipe\',this.value)">'+
+            '<option value="">— a mesma do evento —</option>'+
+            equipes.filter(e2=>e2.nome !== EQUIPE_TERC).map(e2=>'<option value="'+esc(e2.nome)+'" '+(x.equipe===e2.nome?'selected':'')+'>🏠 '+esc(e2.nome)+'</option>').join('')+
+            '<option value="'+esc(EQUIPE_TERC)+'" '+(x.equipe===EQUIPE_TERC?'selected':'')+'>🤝 Terceirizada</option>'+
+          '</select></label>'+
+        '<label style="font-size:12px;color:var(--muted)">🎬 produtor desta frente '+
+          '<select style="'+inp+'" onchange="setEtapa(\''+ev.id+'\','+gi+',\'produtor\',this.value)">'+
+            '<option value="">— o mesmo do evento —</option>'+
+            produtores.map(p2=>'<option value="'+esc(p2.nome)+'" '+(x.produtor===p2.nome?'selected':'')+'>'+esc(p2.nome)+'</option>').join('')+
+          '</select></label>'+
+        (x.equipe ? '<small style="color:#0f6b3c;font-weight:700">✓ '+esc(x.equipe)+(membrosDe(x.equipe).length ? ' +'+membrosDe(x.equipe).length : '')+' nesta frente</small>' : '')+
+      '</div>'+
       '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;align-items:center">'+
-        [...new Set([...time, ...(x.pessoas||[])])].map(n=>{ const on = (x.pessoas||[]).includes(n);
-          return '<span onclick="togglePessoaEtapa(\''+ev.id+'\','+gi+',\''+String(n).replace(/'/g,"\\'")+'\')" style="cursor:pointer;border-radius:14px;padding:3px 10px;font-size:12px;border:1px solid '+(on?cores[i % cores.length]:'var(--line)')+';background:'+(on?cores[i % cores.length]:'#fff')+';color:'+(on?'#fff':'var(--muted)')+'">'+(on?'✓ ':'')+esc(n)+'</span>'; }).join('')+
+        [...new Set([...time, ...membrosEtapa(ev, x)])].map(n=>{ const on = membrosEtapa(ev, x).includes(n); const daEq = on && !(x.pessoas||[]).includes(n);
+          return '<span '+(daEq ? 'title="vem da equipe '+esc(x.equipe)+' desta frente"' : 'onclick="togglePessoaEtapa(\''+ev.id+'\','+gi+',\''+String(n).replace(/'/g,"\\'")+'\')"')+' style="cursor:'+(daEq?'default':'pointer')+';border-radius:14px;padding:3px 10px;font-size:12px;border:1px solid '+(on?cores[i % cores.length]:'var(--line)')+';background:'+(on?cores[i % cores.length]:'#fff')+';color:'+(on?'#fff':'var(--muted)')+'">'+(daEq?'👷 ':(on?'✓ ':''))+esc(n)+'</span>'; }).join('')+
         '<select style="'+inp+';font-size:12px" onchange="if(this.value){togglePessoaEtapa(\''+ev.id+'\','+gi+',this.value);this.value=\'\'}"><option value="">+ outra pessoa...</option>'+
           todosMontadores().filter(t=>!time.includes(t.nome) && !(x.pessoas||[]).includes(t.nome)).map(t=>'<option value="'+esc(t.nome)+'">'+esc(t.nome)+' — '+esc(t.equipe==='piloto'?'piloto':t.equipe)+'</option>').join('')+'</select>'+
         '<button class="mini" onclick="equipeTodaEtapa(\''+ev.id+'\','+gi+')">equipe toda</button>'+
@@ -7239,7 +7280,8 @@ function ocupadoEm(tipo, chave, dias, exceto){
   const ds = new Set(dias);
   return eventos.find(e=>{
     if(e.id === exceto || evSemNossaEquipe(e) || !e.mont) return false;
-    if(tipo === 'eq') return (e.equipe || plano(e).equipe) === chave && diasEquipe(e).some(d=>ds.has(d));
+    if(tipo === 'eq') return ((e.equipe || plano(e).equipe) === chave && diasEquipe(e).some(d=>ds.has(d)))
+      || (e.etapas||[]).some(et=>et.equipe === chave && et.ini && diasEntre(et.ini, et.fim||et.ini).some(d=>ds.has(d)));
     if(tipo === 'mt') return pessoasNaEscala(e).some(p=>!p.prod && p.nome===chave) && diasDe(e, chave).some(d=>ds.has(d));
     if(tipo === 'mo' || tipo === 've'){
       return ['mont','desm'].some(f=>{
@@ -11078,7 +11120,11 @@ function cardEvento(ev, soSetorJC, papel){
             (soSetorJC ? (eqAD ? 'A definir' : (eq===EQUIPE_TERC ? '🤝 '+(ev.tercEmpresa ? String(ev.tercEmpresa).replace(/</g,'&lt;') : 'Terceirizada') : '🏠 '+eq)) : selEquipe(ev, 'prodsel'))+
             (eqAD ? '' :
               (eq===EQUIPE_TERC ? (montadoresOp(ev, eq).length ? ' + '+montadoresOp(ev, eq).length+' da casa' : '') : ' + '+montadoresOp(ev, eq).length)+
-              (ev.montOp?' <span style="color:var(--blue);font-weight:500">com troca</span>':''))+'</b></div>'; })()+
+              (ev.montOp?' <span style="color:var(--blue);font-weight:500">com troca</span>':''))+'</b></div>'+
+            (function(){ const fr2 = frentesDo(ev).filter(z=>z.equipe); if(!fr2.length) return '';
+              return '<div class="row"><span>Frentes</span><b style="font-weight:600;line-height:1.5">'+fr2.map(z=>
+                '🧩 '+String(z.nome).replace(/</g,'&lt;')+': <span style="color:var(--blue)">'+String(z.equipe === EQUIPE_TERC ? '🤝 terceirizada' : z.equipe).replace(/</g,'&lt;')+'</span>'+
+                (z.produtor ? ' <span style="color:var(--muted);font-weight:500">🎬 '+String(z.produtor).replace(/</g,'&lt;')+'</span>' : '')).join('<br>')+'</b></div>'; })(); })()+
         (seloConfianca(ev, s.a) ? '<div class="row" style="border:none;padding-top:0"><span></span><b style="font-weight:500">'+seloConfianca(ev, s.a)+'</b></div>' : '')+
         (soSetorJC ? '' : contatosCard(ev))+
         (ev.semCaminhao ? '<div class="row"><span>Caminhão</span><b style="color:var(--muted)">🚫 sem caminhão — só a equipe</b></div>' : '')+
@@ -11089,7 +11135,9 @@ function cardEvento(ev, soSetorJC, papel){
           ((soSetorJC && vEsc && mot.length) ? ' <span style="color:var(--muted);font-weight:500;font-size:12px">· '+mot[0]+'</span>' : '')+
           (txtFica(ev) ? '<br><span style="color:#1c4fa0;font-weight:600;font-size:12px">'+txtFica(ev)+'</span>' : '')+'</b></div>')+
         (soSetorJC || ev.semCaminhao ? '' : logisticaCard(ev, mot))+
-        '<div class="row"><span>Produtor</span><b>'+(ev.produtor ? produtorDo(ev) : 'A definir')+(ev.produtor || !produtorDo(ev) ? '' : ' <span style="color:var(--amber);font-weight:500;font-size:11.5px">sug. '+produtorDo(ev)+'</span>')+'</b></div>'+
+        '<div class="row"><span>Produtor'+(produtoresDo(ev).length > 1 ? 'es' : '')+'</span><b>'+(ev.produtor ? produtorDo(ev) : 'A definir')+(ev.produtor || !produtorDo(ev) ? '' : ' <span style="color:var(--amber);font-weight:500;font-size:11.5px">sug. '+produtorDo(ev)+'</span>')+
+          (function(){ const ex = produtoresDo(ev).filter(p2=>p2 !== produtorDo(ev)); return ex.length ? '<br>'+ex.map(p2=>{ const f2 = (ev.etapas||[]).find(z=>z.produtor===p2);
+            return '<span style="font-weight:600">'+String(p2).replace(/</g,'&lt;')+'</span>'+(f2 ? ' <span style="color:var(--muted);font-weight:500;font-size:11.5px">🧩 '+String(f2.nome).replace(/</g,'&lt;')+'</span>' : ''); }).join('<br>') : ''; })()+'</b></div>'+
       '</div>'+
       (soSetorJC ? '' : semaforoCard(ev))+
       (!soSetorJC ? '' : '<div class="mats">'+
@@ -11306,6 +11354,7 @@ function verEventoCompleto(id){
         editorDiasPessoa(ev, eq)+
         blocoEquipeDesm(ev, eq)+
       '</div>'+
+      blocoEtapas(ev)+
     '</div></div>'+
 
     '<div class="sec dobra'+secCl('caminhoes')+'" id="sec-caminhoes"><h4 onclick="toggleSec(\'caminhoes\',event)">'+dotSec(ev,'caminhoes')+' 🚚 CAMINHÕES'+
@@ -16112,6 +16161,15 @@ function mensagemEscala(ev){
   } else {
     L.push('👷 *Equipe ' + eq + '*' + (liderFolga(ev, eq) ? ' _(líder de folga)_' : '') + (time.length ? ': ' + time.map(comDias).join(', ') : ''));
   }
+  try{
+    frentesDo(ev, 'mont').filter(z=>z.equipe).forEach(z=>{
+      const gente = membrosEtapa(ev, z).filter(n=>n !== z.equipe);
+      L.push('🧩 *' + z.nome + ' — equipe ' + (z.equipe === EQUIPE_TERC ? 'terceirizada' : z.equipe) + '*' +
+        (gente.length ? ': ' + gente.join(', ') : '') +
+        (z.ini ? ' _(' + fmtD(z.ini).slice(0,5) + (z.fim && z.fim !== z.ini ? ' a ' + fmtD(z.fim).slice(0,5) : '') + ')_' : '') +
+        (z.produtor ? ' · 🎬 ' + z.produtor : ''));
+    });
+  }catch(e){}
   if((ev.folgas||[]).filter(f=>f!==eq).length) L.push('💤 De folga: ' + ev.folgas.filter(f=>f!==eq).join(', '));
   if(ev.semCaminhao) L.push('🚫 Sem caminhão — só a equipe');
   else if(!frotaDecidida(ev, 'mont')) L.push('🚚 Caminhão: A DEFINIR');
@@ -16126,6 +16184,9 @@ function mensagemEscala(ev){
   if(pn2 || ev.respNome || ev.respTel){
     L.push('');
     if(pn2) L.push('🎬 *Produtor:* ' + pn2 + (pTel2 ? ' — ' + pTel2 : ''));
+    try{ produtoresDo(ev).filter(p3=>p3 !== pn2).forEach(p3=>{
+      const f3 = (ev.etapas||[]).find(z=>z.produtor===p3), t3 = (produtores.find(z=>z.nome===p3)||{}).tel;
+      L.push('🎬 *Produtor' + (f3 ? ' — ' + f3.nome : '') + ':* ' + p3 + (t3 ? ' — ' + t3 : '')); }); }catch(e){}
     if(ev.respNome || ev.respTel) L.push('📞 Contato do cliente: ' + [ev.respNome, ev.respTel].filter(Boolean).join(' — '));
   }
   const lr = (eq && eq !== EQUIPE_TERC) ? linkRecebi(ev, eq) : null;
@@ -18252,7 +18313,10 @@ function cardTV(o, D){
     (o.viagens.length && camDecidido ? '<div class="tv-lin">'+o.viagens.map(x=>'<span class="tv-cam'+((x.manut||(!x.motorista&&!x.jaLocal))?' ruim':'')+'">'+esc(x.v.tipo+' '+x.v.placa)+(function(){ try{ if(!ehCarreta(x.v)) return ''; const c = cavaloObj(cavaloDe(o.ev, x.fase||o.fase, x.v.id)); return c ? ' 🚛 '+esc(c.placa) : ''; }catch(e){ return ''; } })()+(function(){ const cg = cargaViagem(o.ev, x.fase||o.fase, x.i); return cg ? ' · 📦 '+esc(cg) : ''; })()+' · '+(x.jaLocal?'já no local':esc(x.motorista||'SEM MOTORISTA'))+(x.motorista && !x.jaLocal && motoristaNaBase(x.motorista, D) ? ' ⚠ está na BASE' : '')+(x.hSai?' · sai '+x.hSai:'')+(x.junto?' 🔗':'')+'</span>').join('')+'</div>' : '')+
     (eqDecidida ? (semLider.length ? equipesTV(o) : '') : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
     produtorTV(o)+
-    etapasNoDia(o.ev, D).map(x=>'<div class="tv-lin">🧩 <b>'+esc(x.nome)+'</b>'+((x.pessoas||[]).length ? ': '+esc(x.pessoas.join(', ')) : '')+'</div>').join('')+
+    etapasNoDia(o.ev, D).map(x=>'<div class="tv-lin">🧩 <b>'+esc(x.nome)+'</b>'+
+      (x.equipe ? ' · <b style="color:#9fd4ff">👷 '+esc(x.equipe === EQUIPE_TERC ? 'terceirizada' : x.equipe)+'</b>' : '')+
+      (x.produtor ? ' · <b style="color:#ffd88a">🎬 '+esc(x.produtor)+'</b>' : '')+
+      ((x.pessoas||[]).length ? ': '+esc(x.pessoas.join(', ')) : '')+'</div>').join('')+
     (function(){ if(o.fase === 'desm') return ''; try{
       const por = {};
       cronoDoDia(o.ev, D).filter(c=>c.eq).forEach(c=>{ (por[c.eq] = por[c.eq] || []).push(c.nome); });
@@ -18490,10 +18554,10 @@ function contTV(o, D){
 function produtorTV(o, curto){
   if(o.ev.produtor === SEM_PRODUTOR) return '';
   if(!o.ev.produtor) return '<div class="tv-lin"'+(curto?' style="font-size:13.5px;margin-top:4px"':'')+'>🎬 <b style="color:#ffd88a">A definir</b></div>';
-  let pn = null; try{ pn = produtorDo(o.ev); }catch(e){}
-  if(!pn || pn === SEM_PRODUTOR) return '';
+  let L = []; try{ L = produtoresDo(o.ev); }catch(e){}
+  if(!L.length) return '';
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  return '<div class="tv-lin"'+(curto?' style="font-size:13.5px;margin-top:4px"':'')+'>🎬 <b>'+esc(pn)+'</b></div>';
+  return '<div class="tv-lin"'+(curto?' style="font-size:13.5px;margin-top:4px"':'')+'>🎬 <b>'+L.map(esc).join('</b> · <b>')+'</b></div>';
 }
 /* quem realmente trabalha no dia: sem produtor e sem quem está de folga ou férias */
 function pessoasTrabalhando(o, D){
@@ -18645,15 +18709,14 @@ function pessoasNaEscala(ev){
     const t = todosMontadores().find(x=>x.nome===n) || {};
     out.push({nome:n, papel: t.lider ? 'Líder ' + t.equipe : (t.equipe==='piloto' ? 'Piloto' : (t.equipe ? 'Equipe ' + t.equipe : 'Montador'))});
   });
-  /* gente que só aparece numa etapa (ex.: eletricista de outra equipe) */
-  (ev.etapas||[]).forEach(et=>(et.pessoas||[]).forEach(n=>{
+  /* gente que só aparece numa etapa (eletricista de outra equipe, ou a equipe inteira da frente) */
+  (ev.etapas||[]).forEach(et=>membrosEtapa(ev, et).forEach(n=>{
     if(out.some(x=>x.nome===n)) return;
     const t = todosMontadores().find(x=>x.nome===n);
-    if(t) out.push({nome:n, papel:'Etapa ' + et.nome + (t.equipe && t.equipe!=='piloto' ? ' (equipe ' + t.equipe + ')' : '')});
+    if(t) out.push({nome:n, papel: (et.equipe ? et.nome + ' — equipe ' + et.equipe : 'Etapa ' + et.nome + (t.equipe && t.equipe!=='piloto' ? ' (equipe ' + t.equipe + ')' : ''))});
   }));
-  /* produtor entra sempre como produtor — mesmo com nome igual ao de um montador */
-  const pr = produtorDo(ev);
-  if(pr && pr !== SEM_PRODUTOR) out.push({nome:pr, papel:'Produtor', prod:true});
+  /* produtores entram sempre como produtor — o do evento e os das frentes */
+  produtoresDo(ev).forEach(pr=>{ if(!out.some(x=>x.nome===pr && x.prod)) out.push({nome:pr, papel:'Produtor', prod:true}); });
   return out;
 }
 function calcularDiarias(mes){
