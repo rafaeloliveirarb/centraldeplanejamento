@@ -2146,7 +2146,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '14/12 10:15';
+const VERSAO = '14/12 11:10';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -18311,12 +18311,13 @@ function cardTV(o, D){
        : ((o.hora && !o.fora) ? '<div class="tv-hor"><span>'+(o.fase==='desm'?'desmontagem':'montagem')+' às <b>'+o.hora+'</b></span></div>' : ''))+
     (o.viagens.length && !camDecidido ? '<div class="tv-lin">🚚 <b style="color:#ffd88a">A definir</b></div>' : '')+
     (o.viagens.length && camDecidido ? '<div class="tv-lin">'+o.viagens.map(x=>'<span class="tv-cam'+((x.manut||(!x.motorista&&!x.jaLocal))?' ruim':'')+'">'+esc(x.v.tipo+' '+x.v.placa)+(function(){ try{ if(!ehCarreta(x.v)) return ''; const c = cavaloObj(cavaloDe(o.ev, x.fase||o.fase, x.v.id)); return c ? ' 🚛 '+esc(c.placa) : ''; }catch(e){ return ''; } })()+(function(){ const cg = cargaViagem(o.ev, x.fase||o.fase, x.i); return cg ? ' · 📦 '+esc(cg) : ''; })()+' · '+(x.jaLocal?'já no local':esc(x.motorista||'SEM MOTORISTA'))+(x.motorista && !x.jaLocal && motoristaNaBase(x.motorista, D) ? ' ⚠ está na BASE' : '')+(x.hSai?' · sai '+x.hSai:'')+(x.junto?' 🔗':'')+'</span>').join('')+'</div>' : '')+
-    (eqDecidida ? (semLider.length ? equipesTV(o) : '') : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
+    (eqDecidida ? (semLider.length ? equipesTV(o, false, naFrenteTV(o, D)) : '') : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
     produtorTV(o)+
-    etapasNoDia(o.ev, D).map(x=>'<div class="tv-lin">🧩 <b>'+esc(x.nome)+'</b>'+
+    etapasNoDia(o.ev, D).map(x=>{ const g = membrosEtapa(o.ev, x).filter(n=>n !== x.equipe);
+      return '<div class="tv-lin">🧩 <b>'+esc(x.nome)+'</b>'+
       (x.equipe ? ' · <b style="color:#9fd4ff">👷 '+esc(x.equipe === EQUIPE_TERC ? 'terceirizada' : x.equipe)+'</b>' : '')+
       (x.produtor ? ' · <b style="color:#ffd88a">🎬 '+esc(x.produtor)+'</b>' : '')+
-      ((x.pessoas||[]).length ? ': '+esc(x.pessoas.join(', ')) : '')+'</div>').join('')+
+      (g.length ? ': '+esc(g.join(', ')) : '')+'</div>'; }).join('')+
     (function(){ if(o.fase === 'desm') return ''; try{
       const por = {};
       cronoDoDia(o.ev, D).filter(c=>c.eq).forEach(c=>{ (por[c.eq] = por[c.eq] || []).push(c.nome); });
@@ -18548,7 +18549,7 @@ function mudouTV(ev){
 function contTV(o, D){
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   return '<div class="tv-cont'+(o.fase==='desm'?' d':'')+'">'+(mudouTV(o.ev)?'<span class="tv-mud">MUDOU</span>':'')+(o.ev.manutPai?'🔧 ':'↻ ')+'<b>'+esc(nomeTV(o.ev.nome))+'</b> — '+esc(rotuloOp(o).toLowerCase())+
-    equipesTV(o, true) + produtorTV(o, true) + climaTV(o, D, true) + '</div>';
+    equipesTV(o, true, naFrenteTV(o, D)) + produtorTV(o, true) + climaTV(o, D, true) + '</div>';
 }
 /* produtor do evento — aparece em todos os dias, igual à equipe */
 function produtorTV(o, curto){
@@ -18568,9 +18569,15 @@ function pessoasTrabalhando(o, D){
   });
 }
 /* pessoas do dia separadas pela equipe de cada uma (quando o evento junta mais de uma equipe) */
-function equipesTV(o, curto){
+function naFrenteTV(o, D){
+  const s = new Set();
+  try{ etapasNoDia(o.ev, D).filter(x=>x.equipe && ((o.fase==='desm') === (x.fase==='desm'))).forEach(x=>membrosEtapa(o.ev, x).forEach(n=>s.add(n))); }catch(e){}
+  return s;
+}
+function equipesTV(o, curto, esconder){
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const pess = pessoasTrabalhando(o);
+  let pess = pessoasTrabalhando(o);
+  if(esconder && esconder.size) pess = pess.filter(pp=>!esconder.has(pp.nome));
   if(!pess.length) return '';
   const tods = todosMontadores(), grupos = {}, ordem = [];
   pess.forEach(pp=>{
