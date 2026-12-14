@@ -2146,7 +2146,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '14/12 11:10';
+const VERSAO = '14/12 11:40';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -18311,13 +18311,28 @@ function cardTV(o, D){
        : ((o.hora && !o.fora) ? '<div class="tv-hor"><span>'+(o.fase==='desm'?'desmontagem':'montagem')+' às <b>'+o.hora+'</b></span></div>' : ''))+
     (o.viagens.length && !camDecidido ? '<div class="tv-lin">🚚 <b style="color:#ffd88a">A definir</b></div>' : '')+
     (o.viagens.length && camDecidido ? '<div class="tv-lin">'+o.viagens.map(x=>'<span class="tv-cam'+((x.manut||(!x.motorista&&!x.jaLocal))?' ruim':'')+'">'+esc(x.v.tipo+' '+x.v.placa)+(function(){ try{ if(!ehCarreta(x.v)) return ''; const c = cavaloObj(cavaloDe(o.ev, x.fase||o.fase, x.v.id)); return c ? ' 🚛 '+esc(c.placa) : ''; }catch(e){ return ''; } })()+(function(){ const cg = cargaViagem(o.ev, x.fase||o.fase, x.i); return cg ? ' · 📦 '+esc(cg) : ''; })()+' · '+(x.jaLocal?'já no local':esc(x.motorista||'SEM MOTORISTA'))+(x.motorista && !x.jaLocal && motoristaNaBase(x.motorista, D) ? ' ⚠ está na BASE' : '')+(x.hSai?' · sai '+x.hSai:'')+(x.junto?' 🔗':'')+'</span>').join('')+'</div>' : '')+
-    (eqDecidida ? (semLider.length ? equipesTV(o, false, naFrenteTV(o, D)) : '') : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
+    (eqDecidida
+      ? (o.ev.equipe === EQUIPE_TERC
+          ? '<div class="tv-lin">🤝 <b style="color:#9fd4ff">EQUIPE TERCEIRIZADA</b>'+(o.ev.tercEmpresa ? ' · '+esc(o.ev.tercEmpresa) : '')+'</div>'
+          : (semLider.length ? equipesTV(o, false, naFrenteTV(o, D)) : ''))
+      : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
     produtorTV(o)+
-    etapasNoDia(o.ev, D).map(x=>{ const g = membrosEtapa(o.ev, x).filter(n=>n !== x.equipe);
-      return '<div class="tv-lin">🧩 <b>'+esc(x.nome)+'</b>'+
-      (x.equipe ? ' · <b style="color:#9fd4ff">👷 '+esc(x.equipe === EQUIPE_TERC ? 'terceirizada' : x.equipe)+'</b>' : '')+
-      (x.produtor ? ' · <b style="color:#ffd88a">🎬 '+esc(x.produtor)+'</b>' : '')+
-      (g.length ? ': '+esc(g.join(', ')) : '')+'</div>'; }).join('')+
+    (function(){
+      const ets = etapasNoDia(o.ev, D); if(!ets.length) return '';
+      const gr = {}, ordem = [];
+      ets.forEach(x=>{
+        const k = x.equipe || '●' + x.id;   /* sem equipe: linha própria */
+        if(!gr[k]){ gr[k] = {noms:[], prods:[], gente:new Set(), eq:x.equipe || null}; ordem.push(k); }
+        gr[k].noms.push(x.nome);
+        if(x.produtor && !gr[k].prods.includes(x.produtor)) gr[k].prods.push(x.produtor);
+        membrosEtapa(o.ev, x).filter(n=>n !== x.equipe).forEach(n=>gr[k].gente.add(n));
+      });
+      return ordem.map(k=>{ const g = gr[k], gente = [...g.gente];
+        return '<div class="tv-lin">🧩 <b>'+esc(g.noms.join(', '))+'</b>'+
+          (g.eq ? ' · <b style="color:#9fd4ff">'+(g.eq === EQUIPE_TERC ? '🤝 TERCEIRIZADA' : '👷 EQUIPE '+esc(g.eq).toUpperCase())+'</b>' : '')+
+          (g.prods.length ? ' · <b style="color:#ffd88a">🎬 '+esc(g.prods.join(', '))+'</b>' : '')+
+          (gente.length ? ': '+esc(gente.join(', ')) : '')+'</div>'; }).join('');
+    })()+
     (function(){ if(o.fase === 'desm') return ''; try{
       const por = {};
       cronoDoDia(o.ev, D).filter(c=>c.eq).forEach(c=>{ (por[c.eq] = por[c.eq] || []).push(c.nome); });
