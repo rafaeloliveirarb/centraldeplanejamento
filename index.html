@@ -2146,7 +2146,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '14/12 11:40';
+const VERSAO = '15/12 11:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -7129,6 +7129,14 @@ function textoFrentes(ev, sep){
   return frentesDo(ev).filter(x=>x.equipe).map(x=>x.nome + ': ' + (x.equipe === EQUIPE_TERC ? '🤝 terceirizada' : x.equipe)).join(sep || ' · ');
 }
 function etapasDaPessoa(ev, nome, fase){ return (ev.etapas||[]).filter(x=>x.ini && membrosEtapa(ev, x).includes(nome) && (fase===undefined || (fase==='desm') === (x.fase==='desm'))); }
+/* frentes para a TV: com data → só nos dias dela; sem data → o evento todo */
+function etapasTVdia(ev, D, fase){
+  return (ev.etapas||[]).filter(x=>{
+    if(fase && ((fase==='desm') !== (x.fase==='desm'))) return false;
+    if(x.ini) return D >= x.ini && D <= (x.fim || x.ini);
+    return !!(x.equipe || x.produtor || (x.pessoas||[]).length);
+  });
+}
 function etapasNoDia(ev, D){ return (ev.etapas||[]).filter(x=>x.ini && D >= x.ini && D <= (x.fim || x.ini)); }
 function txtEtapasDia(ev, D){
   return etapasNoDia(ev, D).map(x=>x.nome + ((x.pessoas||[]).length ? ' — ' + x.pessoas.join(', ') : '')).join(' · ');
@@ -18318,7 +18326,7 @@ function cardTV(o, D){
       : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
     produtorTV(o)+
     (function(){
-      const ets = etapasNoDia(o.ev, D); if(!ets.length) return '';
+      const ets = etapasTVdia(o.ev, D, o.fase); if(!ets.length) return '';
       const gr = {}, ordem = [];
       ets.forEach(x=>{
         const k = x.equipe || '●' + x.id;   /* sem equipe: linha própria */
@@ -18586,7 +18594,7 @@ function pessoasTrabalhando(o, D){
 /* pessoas do dia separadas pela equipe de cada uma (quando o evento junta mais de uma equipe) */
 function naFrenteTV(o, D){
   const s = new Set();
-  try{ etapasNoDia(o.ev, D).filter(x=>x.equipe && ((o.fase==='desm') === (x.fase==='desm'))).forEach(x=>membrosEtapa(o.ev, x).forEach(n=>s.add(n))); }catch(e){}
+  try{ etapasTVdia(o.ev, D, o.fase).filter(x=>x.equipe).forEach(x=>membrosEtapa(o.ev, x).forEach(n=>s.add(n))); }catch(e){}
   return s;
 }
 function equipesTV(o, curto, esconder){
