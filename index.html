@@ -829,6 +829,7 @@ details.lgbox[open] summary h3::before{content:'▾ '}
       <div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:18px">
         <label class="f" style="max-width:260px"><i>A partir de quantos km priorizar o agregado</i>
         <input id="cfg-km" type="number" value="70" onchange="CONFIG.kmAgregado=+this.value||0;salvar();renderQuadro();renderCadastros()"></label>
+        <button class="btn" onclick="abrirTodosChecklists()" title="Todos os checklists de todos os caminhões, num lugar só">📋 Todos os checklists</button>
       </div>
       <table><thead><tr><th>Veículo</th><th>Placa</th><th>Motorista</th><th>Dimensões (C×L×A)</th><th>Volume útil</th><th>Peso máximo</th><th>Situação</th><th></th></tr></thead>
       <tbody id="tb-veiculos"></tbody></table>
@@ -2146,7 +2147,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '15/12 11:20';
+const VERSAO = '15/12 15:10';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -17547,6 +17548,84 @@ async function abrirChecklists(vid){
         '</div>';
       }).join('');
   }catch(e){ box.innerHTML = '<div class="alert red">Não consegui buscar: '+_lgEsc(e.message||e)+'</div>'; }
+}
+/* ===== 📋 TODOS os checklists (todos os caminhões): filtrar, baixar planilha e imprimir ===== */
+let CHK_TODOS = [];
+function _chkFiltrados(){
+  const g = id => (document.getElementById(id)||{}).value || '';
+  const v = g('ct-v'), de = g('ct-de'), ate = g('ct-ate'), so = (document.getElementById('ct-so')||{}).checked;
+  return CHK_TODOS.filter(z=>{
+    const d = String(z.quando||'').slice(0,10);
+    if(v && (z.v||'sem-veiculo') !== v) return false;
+    if(de && d < de) return false;
+    if(ate && d > ate) return false;
+    if(so && !(z.probs||[]).length) return false;
+    return true;
+  });
+}
+function _chkNomeVeic(z){ const vv = veiculos.find(x=>x.id===z.v); return (z.tipo || (vv&&vv.tipo) || '') + ' ' + (z.placa || (vv&&vv.placa) || ''); }
+function pintaTodosChecklists(){
+  const box = document.getElementById('ct-lista'); if(!box) return;
+  const L = _chkFiltrados();
+  const nProb = L.filter(z=>(z.probs||[]).length).length;
+  document.getElementById('ct-res').innerHTML = '<b>'+L.length+'</b> checklist(s) · <b style="color:#b0483c">'+nProb+'</b> com problema · <b style="color:#0f8a4d">'+(L.length-nProb)+'</b> tudo certo';
+  box.innerHTML = L.length ? L.map(z=>{
+    const probs = z.probs || [];
+    const itProb = (z.itens||[]).some(it=>!it.ok) ? (z.itens||[]).filter(it=>!it.ok).map(it=>_lgEsc(it.n)+(it.obs?' <span style="font-weight:600">— '+_lgEsc(it.obs)+'</span>':'')).join(' · ') : probs.map(_lgEsc).join(' · ');
+    return '<div style="border:1px solid '+(probs.length?'#f0c49a':'var(--line)')+';background:'+(probs.length?'#fdf7ee':'#fff')+';border-radius:10px;padding:9px 12px;margin-bottom:7px">'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:13px">'+_lgEsc(_fotoQuando(z.quando))+'</b>'+
+      '<b style="font-size:13px">🚚 '+_lgEsc(_chkNomeVeic(z))+'</b>'+
+      '<span style="flex:1;min-width:160px;font-size:12.5px;color:var(--muted)">🧑‍✈️ '+_lgEsc(z.mot||'—')+' · '+(z.fase==='desm'?'📤':'🔨')+' '+_lgEsc(z.evNome||'—')+'</span>'+
+      (z.km?'<span class="tag">🔢 '+(+z.km).toLocaleString('pt-BR')+' km</span>':'')+
+      (probs.length?'<span class="tag" style="color:#b0483c;font-weight:800">⚠ '+probs.length+'</span>':'<span class="tag" style="color:#0f8a4d;font-weight:800">✔</span>')+
+      (z.fotos?'<button class="mini" onclick="abrirFotosViagem(\''+[z.ev,z.fase,z.D,z.i].join('|')+'\',\''+_lgEsc(z.evNome||'').replace(/'/g,'')+'\')">📸 '+z.fotos+'</button>':'')+'</div>'+
+      (probs.length?'<div style="margin-top:5px;font-size:12.5px;color:#b0483c"><b>'+itProb+'</b></div>':'')+
+      (z.obs?'<div style="margin-top:4px;font-size:12.5px;color:var(--ink2)">📝 '+_lgEsc(z.obs)+'</div>':'')+'</div>';
+  }).join('') : '<div class="alert">Nenhum checklist com esses filtros.</div>';
+}
+async function abrirTodosChecklists(){
+  const sel = '<option value="">Todos os caminhões</option>'+veiculos.map(v=>'<option value="'+_lgEsc(v.id)+'">'+_lgEsc(v.tipo+' '+v.placa)+'</option>').join('');
+  lgModal('📋 Todos os checklists','Tudo que os motoristas preencheram ao iniciar viagem — guardado na nuvem',
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">'+
+      '<label class="f" style="min-width:170px"><i>Caminhão</i><select id="ct-v" onchange="pintaTodosChecklists()">'+sel+'</select></label>'+
+      '<label class="f"><i>De</i><input id="ct-de" type="date" onchange="pintaTodosChecklists()"></label>'+
+      '<label class="f"><i>Até</i><input id="ct-ate" type="date" onchange="pintaTodosChecklists()"></label>'+
+      '<label style="display:flex;gap:5px;align-items:center;font-size:13px;font-weight:700;padding-bottom:9px"><input id="ct-so" type="checkbox" onchange="pintaTodosChecklists()"> só com problema</label>'+
+    '</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" onclick="baixarTodosChecklists()">⬇ Baixar planilha (Excel)</button><button class="btn ghost" onclick="imprimirTodosChecklists()">🖨 Imprimir</button></div>'+
+    '<div id="ct-res" class="alert" style="margin-top:0">Buscando na nuvem…</div><div id="ct-lista"></div>');
+  if(!sb || !nuvemOk){ document.getElementById('ct-res').textContent = 'Os checklists ficam na nuvem — sem internet agora.'; return; }
+  try{
+    const r = await sb.from('plan_config').select('chave,dados').like('chave','check:%').order('chave',{ascending:false}).limit(3000);
+    if(r.error) throw r.error;
+    CHK_TODOS = (r.data||[]).map(z=>Object.assign({chave:z.chave}, z.dados||{})).sort((a,b)=>String(b.quando||'').localeCompare(String(a.quando||'')));
+    pintaTodosChecklists();
+  }catch(e){ document.getElementById('ct-res').innerHTML = 'Não consegui buscar: '+_lgEsc(e.message||e); }
+}
+function baixarTodosChecklists(){
+  const L = _chkFiltrados(); if(!L.length) return toast('Nenhum checklist para baixar.');
+  const q = t => '"'+String(t==null?'':t).replace(/"/g,'""').replace(/\s*\n\s*/g,' ')+'"';
+  const cab = ['Data','Hora','Caminhão','Motorista','Evento','Fase','KM','Resultado','Itens com problema','Observação geral'].concat(ITENS_CHECK);
+  const linhas = L.map(z=>{
+    const dt = z.quando ? new Date(z.quando) : null;
+    const it = z.itens || [], probs = z.probs || [];
+    const problemas = it.some(i=>!i.ok) ? it.filter(i=>!i.ok).map(i=>i.n+(i.obs?' ('+i.obs+')':'')).join(' | ') : probs.join(' | ');
+    return [dt?dt.toLocaleDateString('pt-BR'):'', dt?dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'', _chkNomeVeic(z).trim(), z.mot||'', z.evNome||'', z.fase==='desm'?'Desmontagem':'Montagem', z.km||'', probs.length?'COM PROBLEMA':'TUDO CERTO', problemas, z.obs||'']
+      .concat(ITENS_CHECK.map(n=>{ const f = it.find(i=>i.n===n); return f ? (f.ok?'OK':'PROBLEMA'+(f.obs?': '+f.obs:'')) : ''; }));
+  });
+  const csv = '\ufeff' + [cab].concat(linhas).map(l=>l.map(q).join(';')).join('\r\n');
+  baixarArquivo('checklists-caminhoes-'+new Date().toISOString().slice(0,10)+'.csv', csv, 'text/csv;charset=utf-8');
+  toast('⬇ '+L.length+' checklist(s) baixados.');
+}
+function imprimirTodosChecklists(){
+  const L = _chkFiltrados(); if(!L.length) return toast('Nenhum checklist para imprimir.');
+  const w = window.open('', '_blank'); if(!w) return toast('O navegador bloqueou a janela — libere pop-ups.');
+  w.document.write('<html><head><meta charset="utf-8"><title>Checklists dos caminhões</title><style>body{font-family:Arial;font-size:12px;margin:18px}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px 6px;vertical-align:top;text-align:left}th{background:#eee}.p{color:#b0483c;font-weight:bold}</style></head><body><h1>Checklists dos caminhões — '+new Date().toLocaleDateString('pt-BR')+'</h1><table><tr><th>Data</th><th>Caminhão</th><th>Motorista</th><th>Evento</th><th>KM</th><th>Resultado / problemas</th></tr>'+
+    L.map(z=>{ const probs = z.probs||[], it = z.itens||[];
+      const pr = it.some(i=>!i.ok) ? it.filter(i=>!i.ok).map(i=>_lgEsc(i.n)+(i.obs?' — '+_lgEsc(i.obs):'')).join('; ') : probs.map(_lgEsc).join('; ');
+      return '<tr><td>'+_lgEsc(_fotoQuando(z.quando))+'</td><td>'+_lgEsc(_chkNomeVeic(z))+'</td><td>'+_lgEsc(z.mot||'')+'</td><td>'+_lgEsc(z.evNome||'')+'</td><td>'+(z.km||'')+'</td><td>'+(probs.length?'<span class="p">PROBLEMA: '+pr+'</span>':'Tudo certo')+(z.obs?'<br>Obs: '+_lgEsc(z.obs):'')+'</td></tr>'; }).join('')+
+    '</table><script>setTimeout(function(){print()},300)<\/script></body></html>');
+  w.document.close();
 }
 /* ===== anexos do cronograma: ficam em plan_config (anexo:<evento>:<id>) ===== */
 async function renderAnexosCrono(){
