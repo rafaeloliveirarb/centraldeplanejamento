@@ -732,30 +732,20 @@ details.lgbox[open] summary h3::before{content:'▾ '}
     <div id="quadro"></div>
   </section>
 
-  <!-- ============ EQUIPES ============ -->
-  <section id="v-carga" class="hide">
-    <div class="panel op-cab">
-      <h2>⚖ Carga das equipes</h2>
-      <p class="sub" id="carga-sub"></p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-        <button class="pill" onclick="cargaPeriodo=30;renderCarga()">30 dias</button>
-        <button class="pill" onclick="cargaPeriodo=60;renderCarga()">60 dias</button>
-        <button class="pill" onclick="cargaPeriodo=90;renderCarga()">90 dias</button>
-      </div>
-    </div>
-    <div id="carga-corpo"></div>
-  </section>
-  <section id="v-opmont" class="hide">
-    <div class="panel op-cab"><h2>🔨 Eventos em montagem</h2><p class="sub" id="opmont-sub"></p></div>
-    <div class="opgrid" id="grid-opmont"></div>
-  </section>
-  <section id="v-opand" class="hide">
-    <div class="panel op-cab"><h2>🎪 Eventos em andamento</h2><p class="sub" id="opand-sub"></p></div>
-    <div class="opgrid" id="grid-opand"></div>
-  </section>
-  <section id="v-opdesm" class="hide">
-    <div class="panel op-cab"><h2>📤 Eventos em desmontagem</h2><p class="sub" id="opdesm-sub"></p></div>
-    <div class="opgrid" id="grid-opdesm"></div>
+  <section id="v-operacoes" class="hide">
+    <nav class="tabbar" id="sub-operacoes" style="margin-bottom:14px"></nav>
+    <section id="v-opmont" class="hide">
+      <div class="panel op-cab"><h2>🔨 Eventos em montagem</h2><p class="sub" id="opmont-sub"></p></div>
+      <div class="opgrid" id="grid-opmont"></div>
+    </section>
+    <section id="v-opand" class="hide">
+      <div class="panel op-cab"><h2>🎪 Eventos em andamento</h2><p class="sub" id="opand-sub"></p></div>
+      <div class="opgrid" id="grid-opand"></div>
+    </section>
+    <section id="v-opdesm" class="hide">
+      <div class="panel op-cab"><h2>📤 Eventos em desmontagem</h2><p class="sub" id="opdesm-sub"></p></div>
+      <div class="opgrid" id="grid-opdesm"></div>
+    </section>
   </section>
   <section id="v-jcamilo" class="hide">
     <div class="panel" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px">
@@ -770,55 +760,69 @@ details.lgbox[open] summary h3::before{content:'▾ '}
     <div id="quadro-jc"></div>
   </section>
   <section id="v-logistica" class="hide"><div class="panel" id="lg-box"></div></section>
-  <section id="v-calendario" class="hide">
-    <div class="calbar">
-      <div class="calmodes" id="cal-modes"></div>
-      <select class="pill" id="cal-eq" style="padding:9px 14px" onchange="calEq=this.value;renderCal()"></select>
-      <span style="flex:1"></span>
-      <button class="pill" onclick="calMes(-1)">‹</button>
-      <b id="cal-titulo" style="min-width:170px;text-align:center;text-transform:capitalize"></b>
-      <button class="pill" onclick="calMes(1)">›</button>
-      <button class="pill" onclick="calRef=new Date();renderCal()">Hoje</button>
-      <button class="btn-orange" onclick="relatorioCal()">🖨 Relatório PDF</button>
-    </div>
-    <div class="callegenda" id="cal-legenda"></div>
-    <div class="panel" style="padding:0;overflow:hidden"><div id="cal-grid"></div></div>
-  </section>
-  <section id="v-equipes" class="hide">
-    <div class="panel">
-      <h2>Equipes de montagem</h2>
-      <p class="sub">Cada equipe é o líder mais 4 montadores. Os montadores giram entre as equipes, então o quadro trabalha só com o líder e o tamanho do time.</p>
-      <table><thead><tr><th>Líder</th><th>Montadores</th><th>Especialidade</th><th>Prioridade por material</th><th></th></tr></thead>
-      <tbody id="tb-equipes"></tbody></table>
-    </div>
-    <div class="panel">
-      <h2>Eventos de cada equipe <small style="font-weight:600;color:var(--muted);font-size:12px">— de hoje em diante</small></h2>
-      <p class="sub">Troque a equipe de um evento direto aqui, ou coloque a equipe em outro evento pelo "➕ Colocar em".</p>
-      <div id="ev-por-equipe"></div>
-    </div>
-    <div class="panel">
-      <h2>Motoristas</h2>
-      <p class="sub">Agregado anda sempre com o próprio caminhão e é priorizado nos eventos mais distantes. Carreta só sai com Jesse ou Geovane.</p>
-      <table><thead><tr><th>Motorista</th><th>Vínculo</th><th>Veículos que dirige</th><th>Situação</th><th></th></tr></thead>
-      <tbody id="tb-motoristas"></tbody></table>
-      <div style="margin-top:16px"><button class="mini" style="font-weight:800" onclick="abrirCadMotorista()">➕ Cadastrar motorista</button></div>
-    </div>
-  </section>
-
-  <!-- ============ PRODUTORES ============ -->
-  <section id="v-produtores" class="hide">
-    <div class="panel">
-      <h2>Produtores</h2>
-      <p class="sub">Todo evento precisa de um produtor responsável. O nome aparece direto no quadro.</p>
-      <table><thead><tr><th>Produtor</th><th>Telefone</th><th>Eventos no período</th><th></th></tr></thead>
-      <tbody id="tb-produtores"></tbody></table>
-      <div style="margin-top:16px"><button class="mini" onclick="addProdutor()">+ Adicionar produtor</button></div>
-    </div>
-    <div class="panel">
-      <h2>Eventos de cada produtor <small style="font-weight:600;color:var(--muted);font-size:12px">— de hoje em diante</small></h2>
-      <p class="sub">Troque o produtor de um evento direto aqui, ou coloque o produtor em outro evento pelo "➕ Colocar em".</p>
-      <div id="ev-por-produtor"></div>
-    </div>
+  <section id="v-eventos" class="hide">
+    <nav class="tabbar" id="sub-eventos" style="margin-bottom:14px"></nav>
+    <section id="v-equipes" class="hide">
+      <div class="panel">
+        <h2>Equipes de montagem</h2>
+        <p class="sub">Cada equipe é o líder mais 4 montadores. Os montadores giram entre as equipes, então o quadro trabalha só com o líder e o tamanho do time.</p>
+        <table><thead><tr><th>Líder</th><th>Montadores</th><th>Especialidade</th><th>Prioridade por material</th><th></th></tr></thead>
+        <tbody id="tb-equipes"></tbody></table>
+      </div>
+      <div class="panel">
+        <h2>Eventos de cada equipe <small style="font-weight:600;color:var(--muted);font-size:12px">— de hoje em diante</small></h2>
+        <p class="sub">Troque a equipe de um evento direto aqui, ou coloque a equipe em outro evento pelo "➕ Colocar em".</p>
+        <div id="ev-por-equipe"></div>
+      </div>
+      <div class="panel">
+        <h2>Motoristas</h2>
+        <p class="sub">Agregado anda sempre com o próprio caminhão e é priorizado nos eventos mais distantes. Carreta só sai com Jesse ou Geovane.</p>
+        <table><thead><tr><th>Motorista</th><th>Vínculo</th><th>Veículos que dirige</th><th>Situação</th><th></th></tr></thead>
+        <tbody id="tb-motoristas"></tbody></table>
+        <div style="margin-top:16px"><button class="mini" style="font-weight:800" onclick="abrirCadMotorista()">➕ Cadastrar motorista</button></div>
+      </div>
+    </section>
+    <section id="v-carga" class="hide">
+      <div class="panel op-cab">
+        <h2>⚖ Carga das equipes</h2>
+        <p class="sub" id="carga-sub"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="pill" onclick="cargaPeriodo=30;renderCarga()">30 dias</button>
+          <button class="pill" onclick="cargaPeriodo=60;renderCarga()">60 dias</button>
+          <button class="pill" onclick="cargaPeriodo=90;renderCarga()">90 dias</button>
+        </div>
+      </div>
+      <div id="carga-corpo"></div>
+    </section>
+    <section id="v-calendario" class="hide">
+      <div class="calbar">
+        <div class="calmodes" id="cal-modes"></div>
+        <select class="pill" id="cal-eq" style="padding:9px 14px" onchange="calEq=this.value;renderCal()"></select>
+        <span style="flex:1"></span>
+        <button class="pill" onclick="calMes(-1)">‹</button>
+        <b id="cal-titulo" style="min-width:170px;text-align:center;text-transform:capitalize"></b>
+        <button class="pill" onclick="calMes(1)">›</button>
+        <button class="pill" onclick="calRef=new Date();renderCal()">Hoje</button>
+        <button class="btn-orange" onclick="relatorioCal()">🖨 Relatório PDF</button>
+      </div>
+      <div class="callegenda" id="cal-legenda"></div>
+      <div class="panel" style="padding:0;overflow:hidden"><div id="cal-grid"></div></div>
+    </section>
+    <!-- ============ PRODUTORES ============ -->
+    <section id="v-produtores" class="hide">
+      <div class="panel">
+        <h2>Produtores</h2>
+        <p class="sub">Todo evento precisa de um produtor responsável. O nome aparece direto no quadro.</p>
+        <table><thead><tr><th>Produtor</th><th>Telefone</th><th>Eventos no período</th><th></th></tr></thead>
+        <tbody id="tb-produtores"></tbody></table>
+        <div style="margin-top:16px"><button class="mini" onclick="addProdutor()">+ Adicionar produtor</button></div>
+      </div>
+      <div class="panel">
+        <h2>Eventos de cada produtor <small style="font-weight:600;color:var(--muted);font-size:12px">— de hoje em diante</small></h2>
+        <p class="sub">Troque o produtor de um evento direto aqui, ou coloque o produtor em outro evento pelo "➕ Colocar em".</p>
+        <div id="ev-por-produtor"></div>
+      </div>
+    </section>
   </section>
 
   <!-- ============ VEÍCULOS ============ -->
@@ -1670,6 +1674,7 @@ const Store = (() => {
    ========================================================= */
 /* link do motorista: a mesma Central abre só a tela de compartilhar a localização */
 if(typeof location !== 'undefined' && /^#motorista=/.test(location.hash || '')) window.__modoMotorista = true;
+if(typeof location !== 'undefined' && /^#produtor=/.test(location.hash || '')) { window.__modoMotorista = true; window.__modoProdutor = true; }
 if(typeof location !== 'undefined' && /^#recebi=/.test(location.hash || '')) window.__modoRecebi = true;
 if(typeof location !== 'undefined' && /^#consulta/.test(location.hash || '')) window.__soConsulta = true;
 if(typeof location !== 'undefined' && /^#semana/.test(location.hash || '')) window.__modoSemana = true;
@@ -2067,7 +2072,7 @@ function atualizarTelas(){
   try{ renderQuadro(); }catch(e){}
   try{ if(on('tv')) renderTV(); }catch(e){}
   try{ const s = document.getElementById('v-logistica'); if(s && !s.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){}
-  try{ if(['v-equipes','v-produtores','v-veiculos','v-materiais','v-integracoes'].some(k=>{ const s = document.getElementById(k); return s && !s.classList.contains('hide'); })) renderCadastros(); }catch(e){}
+  try{ const sev = document.getElementById('v-eventos'); const subOk = sev && !sev.classList.contains('hide') && ['v-equipes','v-produtores'].some(k=>{ const s = document.getElementById(k); return s && !s.classList.contains('hide'); }); if(subOk || ['v-veiculos','v-materiais','v-integracoes'].some(k=>{ const s = document.getElementById(k); return s && !s.classList.contains('hide'); })) renderCadastros(); }catch(e){}
   try{ if(evAberto && on('ov-ev')) verEvento(evAberto); }catch(e){}
   try{ if(on('ov-hoje')) abrirHoje(); }catch(e){}
   try{ if(on('ov-amanha')) renderAmanha(); }catch(e){}
@@ -2147,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '17/12 10:20';
+const VERSAO = '17/12 15:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -5494,6 +5499,50 @@ function enviarLinkMotorista(evId, fase, D, i){
   const n = zap(m.tel);
   window.open(n ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt) : 'https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
+/* ===== 🎬 link do produtor: foto do KM saindo de casa e chegando em casa ===== */
+function linkProdutor(ev, fase, D){
+  const b = baseCentral(); if(!b) return null;
+  return b + '#produtor=' + encodeURIComponent([ev.id, fase, D].join('|'));
+}
+function msgProdutorEvento(ev, fase, D){
+  const L = [];
+  L.push('*' + ev.nome + '*');
+  L.push('');
+  L.push((fase==='desm' ? '📤 *Desmontagem:* ' : '🔨 *Montagem:* ') + fmtDH(fase==='desm' ? ev.desm : ev.mont));
+  const dest = destinoTexto(ev); if(dest){ L.push(''); L.push('📍 ' + dest); }
+  const eq = ev.equipe || plano(ev).equipe;
+  if(eq){
+    const time = fase === 'desm' ? timeDesmOp(ev, eq) : montadoresOp(ev, eq);
+    L.push(''); L.push('👷 *Equipe no local — ' + eq + ':* ' + (time.length ? time.join(', ') : 'a definir'));
+  }
+  L.push('');
+  L.push('📸 *Obrigatório:* antes de sair de casa, abra este link e tire a foto do KM de saída. Ao voltar, abra de novo e tire a foto do KM de chegada:');
+  const u = linkProdutor(ev, fase, D); if(u) L.push(u);
+  return L.join('\n');
+}
+function copiarMsgProdutor(evId, fase, D){
+  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
+  copiarZap(encodeURIComponent(msgProdutorEvento(ev, fase, D)), 'produtor de ' + ev.nome);
+}
+function zapMsgProdutor(evId, fase, D){
+  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
+  const pn = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null;
+  const tel = pn ? (produtores.find(p=>p.nome===pn)||{}).tel : null;
+  const txt = msgProdutorEvento(ev, fase, D);
+  const n = zap(tel);
+  window.open(n ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt) : 'https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  if(!n) toast('Sem WhatsApp cadastrado para ' + (pn || 'o produtor') + ' — abri para você escolher o contato.');
+}
+/* status das fotos de KM do produtor (carregado junto com as posições dos motoristas) */
+let PRODKM = {};
+async function carregarProdKm(){
+  if(!sb) return;
+  try{
+    const r = await sb.from('plan_config').select('chave,dados').like('chave', 'prodkm:%');
+    (r.data||[]).forEach(x=>{ PRODKM[x.chave.slice(7)] = x.dados; });
+  }catch(e){}
+}
+function prodKmDe(evId, fase, D){ return PRODKM[[evId, fase, D].join('|')] || null; }
 /* posição de uma viagem (vale por 8 horas) */
 function locViagem(evId, fase, D, i){
   const l = LOCS[[evId, fase, D, i].join('|')];
@@ -5588,6 +5637,64 @@ function fotoComprimir(file, cb){
   }catch(e){ cb(null); }
 }
 function fotoSoB64(dataUrl){ return String(dataUrl||'').split(',')[1] || ''; }
+/* ===== 🎬 tela do produtor: só a foto obrigatória do KM, saindo e voltando de casa ===== */
+function paginaProdutor(){
+  const [evId, fase, D] = decodeURIComponent(location.hash.replace(/^#produtor=/,'')).split('|');
+  const ev = eventos.find(e=>e.id===evId);
+  const esc = s2 => String(s2==null?'':s2).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const div = document.createElement('div');
+  div.id = 'prod-page';
+  div.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0f1733;color:#fff;font-family:Segoe UI,Arial,sans-serif;overflow:auto;padding:22px 18px;box-sizing:border-box';
+  if(!ev){
+    div.innerHTML = '<h2>Evento não encontrado</h2><p>Pode ser a internet do celular. Toque em tentar de novo; se continuar assim, peça um link novo para a logística.</p>'+
+      '<button onclick="location.reload()" style="display:block;width:100%;margin-top:18px;padding:18px;font-size:19px;font-weight:800;border:0;border-radius:14px;background:#f0851e;color:#fff">🔄 TENTAR DE NOVO</button>';
+    document.body.appendChild(div); return;
+  }
+  const pn = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null;
+  const chave = [evId, fase, D].join('|');
+  const existente = PRODKM[chave] || {};
+  div.innerHTML =
+    '<div style="font-size:14px;color:#aab4d4">'+(fase==='desm'?'📤 DESMONTAGEM':'🔨 MONTAGEM')+' · '+rotDia(D)+'</div>'+
+    '<h1 style="font-size:26px;margin:6px 0 4px;line-height:1.2">'+esc(ev.nome)+'</h1>'+
+    (pn ? '<div style="font-size:26px;font-weight:800;color:#ffd79a;margin:2px 0 8px">🎬 '+esc(pn)+'</div>' : '')+
+    '<div style="font-size:16px;color:#dfe6ff">📍 '+esc(destinoTexto(ev) || '—')+'</div>'+
+    '<div style="margin-top:20px;background:#1b2750;border-radius:12px;padding:14px;font-size:15.5px;line-height:1.6">📸 <b>Obrigatório:</b> tire foto do KM do carro <b>antes de sair de casa</b> e tire outra <b>ao chegar de volta</b> em casa. Toque no botão certo na hora certa.</div>'+
+    '<button id="prod-saida" style="display:block;width:100%;margin-top:18px;padding:20px;font-size:19px;font-weight:800;border:0;border-radius:14px;background:#f0851e;color:#fff">📸 FOTO — KM DE SAÍDA DE CASA</button>'+
+    '<div id="prod-saida-ok" style="display:'+(existente.saida?'block':'none')+';margin-top:8px;font-size:14.5px;color:#bff0d0">✅ Saída registrada às <b>'+esc(existente.saida?existente.saida.t:'')+'</b></div>'+
+    '<button id="prod-chegada" style="display:block;width:100%;margin-top:14px;padding:20px;font-size:19px;font-weight:800;border:0;border-radius:14px;background:#1c4fa0;color:#fff">📸 FOTO — KM DE CHEGADA EM CASA</button>'+
+    '<div id="prod-chegada-ok" style="display:'+(existente.chegada?'block':'none')+';margin-top:8px;font-size:14.5px;color:#bff0d0">✅ Chegada registrada às <b>'+esc(existente.chegada?existente.chegada.t:'')+'</b></div>'+
+    '<input id="prod-in" type="file" accept="image/*" capture="environment" style="position:absolute;left:-9999px;opacity:0">'+
+    '<div id="prod-st" style="margin-top:18px;font-size:15px;color:#aab4d4;line-height:1.5">Toque em um dos botões acima e tire a foto. Pode fechar e abrir este link de novo quando precisar tirar a próxima.</div>';
+  document.body.appendChild(div);
+  if(!sb) return;
+  const st = t => { const e2 = document.getElementById('prod-st'); if(e2) e2.innerHTML = t; };
+  let alvo = null;
+  const pegar = mom => { alvo = mom; const i2 = document.getElementById('prod-in'); if(i2) i2.click(); };
+  document.getElementById('prod-saida').onclick = ()=>pegar('prod_saida');
+  document.getElementById('prod-chegada').onclick = ()=>pegar('prod_chegada');
+  document.getElementById('prod-in').onchange = (e2)=>{
+    const f = (e2.target.files||[])[0]; e2.target.value = ''; if(!f || !alvo) return;
+    st('preparando a foto…');
+    fotoComprimir(f, async d=>{
+      if(!d) return st('⚠ Não consegui ler essa foto. Tente de novo.');
+      const quando = new Date().toISOString(), hhmm = new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+      try{
+        const r1 = await sb.from('plan_config').upsert({chave:'foto:'+chave+':'+Date.now(), dados:{b64:fotoSoB64(d), momento:alvo, quando, produtor:pn, ev:evId, evNome:ev.nome, fase, D}, atualizado_em:quando});
+        if(r1.error) throw r1.error;
+        const campo = alvo === 'prod_saida' ? 'saida' : 'chegada';
+        const base = Object.assign({produtor:pn, ev:evId, evNome:ev.nome, fase, D}, PRODKM[chave] || {});
+        base[campo] = {t: hhmm, quando};
+        const r2 = await sb.from('plan_config').upsert({chave:'prodkm:'+chave, dados:base, atualizado_em:quando});
+        if(r2.error) throw r2.error;
+        PRODKM[chave] = base;
+        const okEl = document.getElementById(campo==='saida' ? 'prod-saida-ok' : 'prod-chegada-ok');
+        if(okEl){ okEl.style.display = 'block'; okEl.innerHTML = '✅ '+(campo==='saida'?'Saída':'Chegada')+' registrada às <b>'+hhmm+'</b>'; }
+        st((campo==='saida' ? '✅ Foto de saída enviada às ' : '✅ Foto de chegada enviada às ') + hhmm + '. Obrigado!');
+      }catch(e){ st('⚠ Sem internet agora. Toque no botão de novo quando a internet voltar.'); }
+    });
+  };
+}
+
 const MOT_OBS = [];      /* recados que o motorista escreve durante a viagem */
 function slugVisto(s){ return semAcentoSimples(String(s||'')).replace(/[^a-z0-9]+/g,'-'); }
 function linkRecebi(ev, quem){
@@ -8697,10 +8804,7 @@ function renderQuadro(){
   if(secJC && !secJC.classList.contains('hide')) renderQuadroJC();
   replanejar(); renderFases();
   renderAlertaHoje();
-  ['v-opmont','v-opand','v-opdesm'].forEach(id=>{
-    const s = document.getElementById(id);
-    if(s && !s.classList.contains('hide')){ renderOps(); }
-  });
+  { const sop = document.getElementById('v-operacoes'); if(sop && !sop.classList.contains('hide')) renderOps(); }
   const lista = filtrados();
   const sits = lista.map(situacao);
   ['','alinhamento','conflito','sugestao'].forEach((t,i)=>{
@@ -9479,11 +9583,11 @@ function renderLogistica(){
       '<tr class="lgsec"><td colspan="8">🧑‍✈️ MOTORISTAS</td></tr>'+corpoM+
     '</tbody></table></div>'+
     '';
-  box.innerHTML = topo + cockpit + htmlViagensVivas() + htmlConfirma() + htmlRoteiros() + corpo;
+  box.innerHTML = topo + cockpit + htmlLogisticaDireta() + htmlViagensVivas() + htmlConfirma() + htmlRoteiros() + corpo;
   /* posições novas de 45 em 45 segundos enquanto o painel estiver aberto */
   if(Date.now() - LG_LOCS_T > 45000){
     LG_LOCS_T = Date.now();
-    carregarLocs().then(()=>{ try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){} }).catch(()=>{});
+    Promise.all([carregarLocs(), carregarProdKm()]).then(()=>{ try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){} }).catch(()=>{});
   }
 }
 
@@ -9554,6 +9658,69 @@ function tempoPills(hs, l, ev, fase, x, D){
     ((l && l.saiu) ? pill('🔙 saiu do local', l.saiu, '#c47a1e') : '') +
     ((l && l.voltou) ? pill('🏠 voltou', l.voltou, '#1c4fa0') : '') +
   '</div>';
+}
+/* ===== 📋 logística direta no Painel: motoristas, equipe e produtores sem abrir o card ===== */
+function htmlLogisticaDireta(){
+  const esc = s2 => String(s2==null?'':s2).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const dias = [HOJE, somaDiaISO(HOJE,1)];
+  const blocos = [];
+  dias.forEach(D=>{
+    let ops = []; try{ ops = (opsDoDia(D)||{}).ops || []; }catch(e){}
+    ops.forEach(o=>{
+      const ev = o.ev; if(ev.esp || ev.manutPai) return;
+      const rot = D===HOJE ? 'hoje' : 'amanhã';
+      /* motoristas: uma viagem por caminhão que sai neste dia */
+      (o.viagens||[]).forEach(x=>{
+        if(x.jaLocal) return;
+        const fase = x.fase || o.fase;
+        let viagem = null, texto = '';
+        try{ viagem = viagemDe(ev, fase, x.i); texto = msgViagemMotorista(ev, fase, viagem); }catch(e){ return; }
+        blocos.push({grupo:'mot', html:
+          '<details class="lgbox"><summary><b>🧑‍✈️ '+esc(x.motorista||'sem motorista')+'</b> · '+esc(ev.nome)+' <small style="color:var(--muted)">· '+(fase==='desm'?'desmontagem':'montagem')+' '+rot+'</small></summary>'+
+            '<pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f6f8fc;border-radius:9px;padding:10px 12px;margin-top:8px">'+esc(texto)+'</pre>'+
+            '<div style="display:flex;gap:8px;margin-top:6px">'+
+              '<button class="mini" onclick="copiarViagem(\''+ev.id+'\',\''+fase+'\','+x.i+')">📋 Copiar</button>'+
+              '<button class="mini" style="background:#0f8a4d;color:#fff" onclick="zapViagem(\''+ev.id+'\',\''+fase+'\','+x.i+')">📲 WhatsApp</button>'+
+            '</div></details>'});
+      });
+      /* equipe: a escala completa do evento, uma vez por evento/dia */
+      const eq = ev.equipe || plano(ev).equipe;
+      if(eq && eq !== EQUIPE_TERC){
+        let texto = ''; try{ texto = mensagemEscala(ev); }catch(e){}
+        if(texto) blocos.push({grupo:'eq', html:
+          '<details class="lgbox"><summary><b>👷 Equipe '+esc(eq)+'</b> · '+esc(ev.nome)+' <small style="color:var(--muted)">· '+rot+'</small></summary>'+
+            '<pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f6f8fc;border-radius:9px;padding:10px 12px;margin-top:8px">'+esc(texto)+'</pre>'+
+            '<div style="display:flex;gap:8px;margin-top:6px">'+
+              '<button class="mini" onclick="copiarEscala(\''+ev.id+'\')">📋 Copiar</button>'+
+              '<button class="mini" style="background:#0f8a4d;color:#fff" onclick="enviarWhats(\''+ev.id+'\')">📲 WhatsApp</button>'+
+            '</div></details>'});
+      }
+      /* produtor: a mensagem com o link obrigatório de foto do KM */
+      const pn = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null;
+      if(pn){
+        let texto = ''; try{ texto = msgProdutorEvento(ev, o.fase, D); }catch(e){}
+        const km = prodKmDe(ev.id, o.fase, D) || {};
+        const status = (km.saida && km.chegada) ? '<span class="tag" style="color:#0f8a4d;font-weight:800">✔ saída e chegada registradas</span>'
+          : km.saida ? '<span class="tag" style="color:#a86412;font-weight:800">⚠ falta a foto de chegada</span>'
+          : '<span class="tag" style="color:#b0483c;font-weight:800">⚠ ainda sem foto de KM</span>';
+        if(texto) blocos.push({grupo:'prod', html:
+          '<details class="lgbox"><summary><b>🎬 '+esc(pn)+'</b> · '+esc(ev.nome)+' <small style="color:var(--muted)">· '+rot+'</small> '+status+'</summary>'+
+            '<pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f6f8fc;border-radius:9px;padding:10px 12px;margin-top:8px">'+esc(texto)+'</pre>'+
+            '<div style="display:flex;gap:8px;margin-top:6px">'+
+              '<button class="mini" onclick="copiarMsgProdutor(\''+ev.id+'\',\''+o.fase+'\',\''+D+'\')">📋 Copiar</button>'+
+              '<button class="mini" style="background:#0f8a4d;color:#fff" onclick="zapMsgProdutor(\''+ev.id+'\',\''+o.fase+'\',\''+D+'\')">📲 WhatsApp</button>'+
+            '</div></details>'});
+      }
+    });
+  });
+  if(!blocos.length) return '';
+  const n = g => blocos.filter(b=>b.grupo===g).length;
+  return '<details class="lgbox" open><summary><h3 style="display:inline">📋 Logística — motoristas, equipe e produtores</h3> <small style="color:var(--muted)">· hoje e amanhã, sem precisar abrir o card</small></summary>'+
+    '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:6px 0 10px">'+
+      '<span>🧑‍✈️ '+n('mot')+' motorista(s)</span><span>👷 '+n('eq')+' equipe(s)</span><span>🎬 '+n('prod')+' produtor(es)</span>'+
+    '</div>'+
+    blocos.map(b=>b.html).join('')+
+  '</details>';
 }
 function htmlViagensVivas(){
   const linhas = [];
@@ -17205,10 +17372,23 @@ function relatorioCal(){
   w.document.close();
 }
 
-const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['opmont','🔨 Em Montagem'],['opand','🎪 Em Andamento'],['opdesm','📤 Em Desmontagem'],['veiculos','🚚 Caminhões'],['equipes','👷 Equipes e Motoristas'],['carga','⚖ Carga das Equipes'],['calendario','Calendário'],['produtores','Produtores'],['integracoes','Integrações']];
+const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['operacoes','🔧 Operações'],['veiculos','🚚 Caminhões'],['eventos','📋 Eventos'],['integracoes','Integrações']];
+/* grupos de abas que viraram sub-abas (pedido do Sergio: menos cliques, abas juntas) */
+const GRUPOS = {
+  operacoes: [['opmont','🔨 Montagem'],['opand','🎪 Andamento'],['opdesm','📤 Desmontagem']],
+  eventos:   [['equipes','👷 Equipes e Motoristas'],['carga','⚖ Carga das Equipes'],['calendario','📅 Calendário'],['produtores','🎬 Produtores']]
+};
+const GRUPO_DE = {}; Object.keys(GRUPOS).forEach(g=>GRUPOS[g].forEach(x=>GRUPO_DE[x[0]]=g));
+let SUBABA_ATUAL = {operacoes:'opmont', eventos:'equipes'};
+function renderSubNav(grupo){
+  const box = document.getElementById('sub-'+grupo); if(!box) return;
+  const consulta = typeof window !== 'undefined' && window.__soConsulta;
+  const subs = (consulta && grupo==='eventos') ? GRUPOS[grupo].filter(x=>x[0]==='calendario') : GRUPOS[grupo];
+  box.innerHTML = subs.map(x=>'<button class="tab '+(x[0]===SUBABA_ATUAL[grupo]?'on':'')+'" onclick="irPara(\''+x[0]+'\')">'+x[1]+'</button>').join('');
+}
 function renderTabs(ativa){
   const vs = (typeof window !== 'undefined' && window.__soConsulta)
-    ? VIEWS.filter(v=>['quadro','logistica','opmont','opand','opdesm','calendario'].includes(v[0]))
+    ? VIEWS.filter(v=>['quadro','logistica','operacoes','eventos'].includes(v[0]))
     : VIEWS;
   document.getElementById('tabs').innerHTML = vs.map(v=>
     '<button class="tab '+(v[0]===ativa?'on':'')+'" onclick="irPara(\''+v[0]+'\')">'+v[1]+'</button>').join('')+
@@ -17280,14 +17460,31 @@ function bgAbrirEv(id){ bgFechar(); const i = document.getElementById('busca-glo
 function bgPrimeiro(){ const d = document.getElementById('bg-drop'); const p = d && d.querySelector('.bg-it[onmousedown]'); if(p) p.dispatchEvent(new Event('mousedown')); }
 document.addEventListener('click', e=>{ const bx = document.getElementById('bg-box'); if(bx && !bx.contains(e.target)) bgFechar(); });
 function irPara(v){
-  if(typeof window !== 'undefined' && window.__soConsulta && !['quadro','logistica','opmont','opand','opdesm','calendario'].includes(v)) v = 'quadro';
-  VIEWS.forEach(x=>document.getElementById('v-'+x[0]).classList.toggle('hide', x[0]!==v));
-  renderTabs(v); if(v!=='quadro') renderCadastros();
-  if(v==='calendario') renderCal();
-  if(v==='jcamilo') renderQuadroJC();
-  if(v==='opmont' || v==='opand' || v==='opdesm') renderOps();
-  if(v==='carga') renderCarga();
-  if(v==='logistica') renderLogistica();
+  const consulta = typeof window !== 'undefined' && window.__soConsulta;
+  let grupo = GRUPO_DE[v] || (GRUPOS[v] ? v : undefined);
+  let real = v;
+  if(grupo){
+    real = GRUPOS[grupo].some(x=>x[0]===v) ? v : SUBABA_ATUAL[grupo];
+    if(consulta && grupo==='eventos') real = 'calendario';
+  }
+  if(consulta){
+    const okGrupo = grupo==='operacoes' || (grupo==='eventos' && real==='calendario');
+    const okTopo = !grupo && ['quadro','logistica'].includes(real);
+    if(!okGrupo && !okTopo){ real = 'quadro'; grupo = undefined; }
+  }
+  const topo = grupo || real;
+  VIEWS.forEach(x=>document.getElementById('v-'+x[0]).classList.toggle('hide', x[0]!==topo));
+  if(grupo){
+    GRUPOS[grupo].forEach(x=>{ const el = document.getElementById('v-'+x[0]); if(el) el.classList.toggle('hide', x[0]!==real); });
+    SUBABA_ATUAL[grupo] = real;
+    renderSubNav(grupo);
+  }
+  renderTabs(topo); if(topo!=='quadro') renderCadastros();
+  if(real==='calendario') renderCal();
+  if(real==='jcamilo') renderQuadroJC();
+  if(real==='opmont' || real==='opand' || real==='opdesm') renderOps();
+  if(real==='carga') renderCarga();
+  if(real==='logistica') renderLogistica();
 }
 function fechar(id){ document.getElementById(id).classList.remove('on'); }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && typeof fecharTV==='function') fecharTV(); if(e.key==='Escape'){ fechar('ov-ev'); fechar('ov-novo'); fechar('ov-lote'); fechar('ov-prodjc'); fechar('ov-hoje'); fechar('ov-rel'); fechar('ov-diarias'); fechar('ov-crono'); fechar('ov-amanha'); } });
@@ -19076,6 +19273,7 @@ async function salvar(){
       const temBase = Object.keys(SYNC_BASE.ev).length > 0;
       await migrarDoAntigoSeVazio();
       await nuvemCarregar();
+      if(window.__modoProdutor){ marcarSync(true); paginaProdutor(); return; }
       if(window.__modoMotorista){ marcarSync(true); paginaMotorista(); return; }
       if(window.__modoRecebi){ marcarSync(true); paginaRecebi(); return; }
       if(window.__modoSemana){ marcarSync(true); paginaSemana(); return; }
@@ -19123,6 +19321,7 @@ async function salvar(){
     falhaNuvem(e, 'abrir');
   }
   /* celular do motorista: mostra a tela dele mesmo se a nuvem falhou (em vez da Central inteira) */
+  if(typeof window !== 'undefined' && window.__modoProdutor){ try{ paginaProdutor(); }catch(e){} return; }
   if(typeof window !== 'undefined' && window.__modoMotorista){ try{ paginaMotorista(); }catch(e){} return; }
   if(typeof window !== 'undefined' && window.__modoRecebi){ try{ paginaRecebi(); }catch(e){} return; }
   if(typeof window !== 'undefined' && window.__modoSemana){ try{ paginaSemana(); }catch(e){} return; }
