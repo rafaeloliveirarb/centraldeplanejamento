@@ -2147,7 +2147,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '15/12 15:10';
+const VERSAO = '17/12 10:05';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -7132,11 +7132,9 @@ function textoFrentes(ev, sep){
 function etapasDaPessoa(ev, nome, fase){ return (ev.etapas||[]).filter(x=>x.ini && membrosEtapa(ev, x).includes(nome) && (fase===undefined || (fase==='desm') === (x.fase==='desm'))); }
 /* frentes para a TV: com data → só nos dias dela; sem data → o evento todo */
 function etapasTVdia(ev, D, fase){
-  return (ev.etapas||[]).filter(x=>{
-    if(fase && ((fase==='desm') !== (x.fase==='desm'))) return false;
-    if(x.ini) return D >= x.ini && D <= (x.fim || x.ini);
-    return !!(x.equipe || x.produtor || (x.pessoas||[]).length);
-  });
+  /* a TV mostra a frente em TODOS os dias do evento, não só no intervalo de data que ela tenha
+     (o campo de data da frente é só para controle interno de ocupação, não restringe a TV) */
+  return (ev.etapas||[]).filter(x=>(fase===undefined || (fase==='desm') === (x.fase==='desm')) && (x.equipe || x.produtor || (x.pessoas||[]).length));
 }
 function etapasNoDia(ev, D){ return (ev.etapas||[]).filter(x=>x.ini && D >= x.ini && D <= (x.fim || x.ini)); }
 function txtEtapasDia(ev, D){
