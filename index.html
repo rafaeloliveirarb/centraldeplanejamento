@@ -2147,7 +2147,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '17/12 10:05';
+const VERSAO = '17/12 10:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -18402,22 +18402,7 @@ function cardTV(o, D){
           : (semLider.length ? equipesTV(o, false, naFrenteTV(o, D)) : ''))
       : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
     produtorTV(o)+
-    (function(){
-      const ets = etapasTVdia(o.ev, D, o.fase); if(!ets.length) return '';
-      const gr = {}, ordem = [];
-      ets.forEach(x=>{
-        const k = x.equipe || '●' + x.id;   /* sem equipe: linha própria */
-        if(!gr[k]){ gr[k] = {noms:[], prods:[], gente:new Set(), eq:x.equipe || null}; ordem.push(k); }
-        gr[k].noms.push(x.nome);
-        if(x.produtor && !gr[k].prods.includes(x.produtor)) gr[k].prods.push(x.produtor);
-        membrosEtapa(o.ev, x).filter(n=>n !== x.equipe).forEach(n=>gr[k].gente.add(n));
-      });
-      return ordem.map(k=>{ const g = gr[k], gente = [...g.gente];
-        return '<div class="tv-lin">🧩 <b>'+esc(g.noms.join(', '))+'</b>'+
-          (g.eq ? ' · <b style="color:#9fd4ff">'+(g.eq === EQUIPE_TERC ? '🤝 TERCEIRIZADA' : '👷 EQUIPE '+esc(g.eq).toUpperCase())+'</b>' : '')+
-          (g.prods.length ? ' · <b style="color:#ffd88a">🎬 '+esc(g.prods.join(', '))+'</b>' : '')+
-          (gente.length ? ': '+esc(gente.join(', ')) : '')+'</div>'; }).join('');
-    })()+
+    frentesTVbloco(o, D)+
     (function(){ if(o.fase === 'desm') return ''; try{
       const por = {};
       cronoDoDia(o.ev, D).filter(c=>c.eq).forEach(c=>{ (por[c.eq] = por[c.eq] || []).push(c.nome); });
@@ -18649,7 +18634,25 @@ function mudouTV(ev){
 function contTV(o, D){
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   return '<div class="tv-cont'+(o.fase==='desm'?' d':'')+'">'+(mudouTV(o.ev)?'<span class="tv-mud">MUDOU</span>':'')+(o.ev.manutPai?'🔧 ':'↻ ')+'<b>'+esc(nomeTV(o.ev.nome))+'</b> — '+esc(rotuloOp(o).toLowerCase())+
-    equipesTV(o, true, naFrenteTV(o, D)) + produtorTV(o, true) + climaTV(o, D, true) + '</div>';
+    equipesTV(o, true, naFrenteTV(o, D)) + produtorTV(o, true) + frentesTVbloco(o, D) + climaTV(o, D, true) + '</div>';
+}
+/* bloco das frentes (🧩) — compartilhado entre o card do dia 1 e o card dos dias seguintes */
+function frentesTVbloco(o, D){
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const ets = etapasTVdia(o.ev, D, o.fase); if(!ets.length) return '';
+  const gr = {}, ordem = [];
+  ets.forEach(x=>{
+    const k = x.equipe || '●' + x.id;
+    if(!gr[k]){ gr[k] = {noms:[], prods:[], gente:new Set(), eq:x.equipe || null}; ordem.push(k); }
+    gr[k].noms.push(x.nome);
+    if(x.produtor && !gr[k].prods.includes(x.produtor)) gr[k].prods.push(x.produtor);
+    membrosEtapa(o.ev, x).filter(n=>n !== x.equipe).forEach(n=>gr[k].gente.add(n));
+  });
+  return ordem.map(k=>{ const g = gr[k], gente = [...g.gente];
+    return '<div class="tv-lin">🧩 <b>'+esc(g.noms.join(', '))+'</b>'+
+      (g.eq ? ' · <b style="color:#9fd4ff">'+(g.eq === EQUIPE_TERC ? '🤝 TERCEIRIZADA' : '👷 EQUIPE '+esc(g.eq).toUpperCase())+'</b>' : '')+
+      (g.prods.length ? ' · <b style="color:#ffd88a">🎬 '+esc(g.prods.join(', '))+'</b>' : '')+
+      (gente.length ? ': '+esc(gente.join(', ')) : '')+'</div>'; }).join('');
 }
 /* produtor do evento — aparece em todos os dias, igual à equipe */
 function produtorTV(o, curto){
