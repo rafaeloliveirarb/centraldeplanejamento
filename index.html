@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '17/12 15:20';
+const VERSAO = '17/12 16:30';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9662,20 +9662,22 @@ function tempoPills(hs, l, ev, fase, x, D){
 /* ===== 📋 logística direta no Painel: motoristas, equipe e produtores sem abrir o card ===== */
 function htmlLogisticaDireta(){
   const esc = s2 => String(s2==null?'':s2).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const dias = [HOJE, somaDiaISO(HOJE,1)];
+  const dias = Array.from({length:7}, (_,i)=>somaDiaISO(logIni(), i));
+  const rotDe = D => D===HOJE ? 'hoje' : D===somaDiaISO(HOJE,1) ? 'amanhã' : rotDia(D);
   const blocos = [];
+  const jaEq = new Set(), jaProd = new Set();
   dias.forEach(D=>{
     let ops = []; try{ ops = (opsDoDia(D)||{}).ops || []; }catch(e){}
     ops.forEach(o=>{
       const ev = o.ev; if(ev.esp || ev.manutPai) return;
-      const rot = D===HOJE ? 'hoje' : 'amanhã';
-      /* motoristas: uma viagem por caminhão que sai neste dia */
+      const rot = rotDe(D);
+      /* motoristas: uma viagem por caminhão que sai neste dia (um bloco por dia e por viagem) */
       (o.viagens||[]).forEach(x=>{
         if(x.jaLocal) return;
         const fase = x.fase || o.fase;
         let viagem = null, texto = '';
         try{ viagem = viagemDe(ev, fase, x.i); texto = msgViagemMotorista(ev, fase, viagem); }catch(e){ return; }
-        blocos.push({grupo:'mot', html:
+        blocos.push({grupo:'mot', D, html:
           '<details class="lgbox"><summary><b>🧑‍✈️ '+esc(x.motorista||'sem motorista')+'</b> · '+esc(ev.nome)+' <small style="color:var(--muted)">· '+(fase==='desm'?'desmontagem':'montagem')+' '+rot+'</small></summary>'+
             '<pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f6f8fc;border-radius:9px;padding:10px 12px;margin-top:8px">'+esc(texto)+'</pre>'+
             '<div style="display:flex;gap:8px;margin-top:6px">'+
@@ -9683,27 +9685,29 @@ function htmlLogisticaDireta(){
               '<button class="mini" style="background:#0f8a4d;color:#fff" onclick="zapViagem(\''+ev.id+'\',\''+fase+'\','+x.i+')">📲 WhatsApp</button>'+
             '</div></details>'});
       });
-      /* equipe: a escala completa do evento, uma vez por evento/dia */
+      /* equipe: a escala completa do evento — uma vez só na semana, não repete por dia */
       const eq = ev.equipe || plano(ev).equipe;
-      if(eq && eq !== EQUIPE_TERC){
+      if(eq && eq !== EQUIPE_TERC && !jaEq.has(ev.id)){
+        jaEq.add(ev.id);
         let texto = ''; try{ texto = mensagemEscala(ev); }catch(e){}
-        if(texto) blocos.push({grupo:'eq', html:
-          '<details class="lgbox"><summary><b>👷 Equipe '+esc(eq)+'</b> · '+esc(ev.nome)+' <small style="color:var(--muted)">· '+rot+'</small></summary>'+
+        if(texto) blocos.push({grupo:'eq', D, html:
+          '<details class="lgbox"><summary><b>👷 Equipe '+esc(eq)+'</b> · '+esc(ev.nome)+' <small style="color:var(--muted)">· montagem '+fmtD(ev.mont).slice(0,5)+'</small></summary>'+
             '<pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f6f8fc;border-radius:9px;padding:10px 12px;margin-top:8px">'+esc(texto)+'</pre>'+
             '<div style="display:flex;gap:8px;margin-top:6px">'+
               '<button class="mini" onclick="copiarEscala(\''+ev.id+'\')">📋 Copiar</button>'+
               '<button class="mini" style="background:#0f8a4d;color:#fff" onclick="enviarWhats(\''+ev.id+'\')">📲 WhatsApp</button>'+
             '</div></details>'});
       }
-      /* produtor: a mensagem com o link obrigatório de foto do KM */
+      /* produtor: a mensagem com o link obrigatório de foto do KM — uma vez só na semana */
       const pn = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null;
-      if(pn){
+      if(pn && !jaProd.has(ev.id)){
+        jaProd.add(ev.id);
         let texto = ''; try{ texto = msgProdutorEvento(ev, o.fase, D); }catch(e){}
         const km = prodKmDe(ev.id, o.fase, D) || {};
         const status = (km.saida && km.chegada) ? '<span class="tag" style="color:#0f8a4d;font-weight:800">✔ saída e chegada registradas</span>'
           : km.saida ? '<span class="tag" style="color:#a86412;font-weight:800">⚠ falta a foto de chegada</span>'
           : '<span class="tag" style="color:#b0483c;font-weight:800">⚠ ainda sem foto de KM</span>';
-        if(texto) blocos.push({grupo:'prod', html:
+        if(texto) blocos.push({grupo:'prod', D, html:
           '<details class="lgbox"><summary><b>🎬 '+esc(pn)+'</b> · '+esc(ev.nome)+' <small style="color:var(--muted)">· '+rot+'</small> '+status+'</summary>'+
             '<pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f6f8fc;border-radius:9px;padding:10px 12px;margin-top:8px">'+esc(texto)+'</pre>'+
             '<div style="display:flex;gap:8px;margin-top:6px">'+
@@ -9715,7 +9719,7 @@ function htmlLogisticaDireta(){
   });
   if(!blocos.length) return '';
   const n = g => blocos.filter(b=>b.grupo===g).length;
-  return '<details class="lgbox" open><summary><h3 style="display:inline">📋 Logística — motoristas, equipe e produtores</h3> <small style="color:var(--muted)">· hoje e amanhã, sem precisar abrir o card</small></summary>'+
+  return '<details class="lgbox" open><summary><h3 style="display:inline">📋 Logística — motoristas, equipe e produtores</h3> <small style="color:var(--muted)">· semana de '+fmtD(dias[0]).slice(0,5)+' a '+fmtD(dias[6]).slice(0,5)+', sem precisar abrir o card</small></summary>'+
     '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:6px 0 10px">'+
       '<span>🧑‍✈️ '+n('mot')+' motorista(s)</span><span>👷 '+n('eq')+' equipe(s)</span><span>🎬 '+n('prod')+' produtor(es)</span>'+
     '</div>'+
@@ -17372,7 +17376,7 @@ function relatorioCal(){
   w.document.close();
 }
 
-const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['operacoes','🔧 Operações'],['veiculos','🚚 Caminhões'],['eventos','📋 Eventos'],['integracoes','Integrações']];
+const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['operacoes','🔧 Operações'],['veiculos','🚚 Caminhões'],['eventos','👷 Equipe'],['integracoes','Integrações']];
 /* grupos de abas que viraram sub-abas (pedido do Sergio: menos cliques, abas juntas) */
 const GRUPOS = {
   operacoes: [['opmont','🔨 Montagem'],['opand','🎪 Andamento'],['opdesm','📤 Desmontagem']],
