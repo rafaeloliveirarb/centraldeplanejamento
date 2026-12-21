@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '21/12 15:35';
+const VERSAO = '21/12 16:15';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -6955,6 +6955,10 @@ if(typeof window !== 'undefined' && !window.__semClimaAuto && !window.__modoMoto
   setInterval(()=>{ try{ renderAlertaHoje(); }catch(e){} }, 5*60*1000);
   /* viagens ao vivo: o painel de logística se atualiza sozinho de minuto em minuto */
   setInterval(()=>{ try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){} }, 60000);
+  /* exportação pra Escala de Motoristas: roda sozinha, sem depender de alguém estar com o Painel Logística aberto,
+     pra nunca ficar viagem antiga/não aceita presa lá por falta de atualização */
+  setTimeout(()=>{ try{ gerarExportLogistica(); }catch(e){} }, 6000);
+  setInterval(()=>{ try{ gerarExportLogistica(); }catch(e){} }, 60000);
   /* aviso do planejador removido junto com o painel */
   setTimeout(()=>{ try{ checarRetornos(); }catch(e){}
     try{ const A = alertasFrota().filter(a=>a.sev===3); if(A.length && localStorage.getItem('cpl:avisoFrota') !== HOJE){ localStorage.setItem('cpl:avisoFrota', HOJE); toast('🔧 Frota: ' + A.slice(0,2).map(a=>a.txt).join(' · ') + (A.length>2 ? ' e mais ' + (A.length-2) : '') + '.', 'Ver', ()=>irPara('logistica')); } }catch(e){} }, 20000);
@@ -9665,7 +9669,7 @@ function htmlLogisticaDireta(){
   const dias = Array.from({length:7}, (_,i)=>somaDiaISO(logIni(), i));
   const rotDe = D => D===HOJE ? 'hoje' : D===somaDiaISO(HOJE,1) ? 'amanhã' : rotDia(D);
   const blocos = [];
-  const jaEq = new Set(), jaProd = new Set();
+  const jaProd = new Set();
   dias.forEach(D=>{
     let ops = []; try{ ops = (opsDoDia(D)||{}).ops || []; }catch(e){}
     ops.forEach(o=>{
@@ -9685,27 +9689,6 @@ function htmlLogisticaDireta(){
               '<button class="mini" style="background:#0f8a4d;color:#fff" onclick="zapViagem(\''+ev.id+'\',\''+fase+'\','+x.i+')">📲 WhatsApp</button>'+
             '</div></details>'});
       });
-      /* equipe: um bloco por EQUIPE ENVOLVIDA (a principal + cada frente), cada um só com a própria parte —
-         uma vez só na semana por equipe, nunca a logística das outras equipes do mesmo evento */
-      const eqPrincipal = ev.equipe || plano(ev).equipe;
-      try{
-        equipesDoEv(ev).forEach(alvo=>{
-          if(alvo === EQUIPE_TERC && alvo === eqPrincipal) return;   /* evento inteiro terceirizado: sem roster de equipe pra mostrar */
-          const chaveEq = ev.id + '|' + alvo;
-          if(!alvo || jaEq.has(chaveEq)) return;
-          jaEq.add(chaveEq);
-          let texto = ''; try{ texto = msgEquipeFiltrada(ev, alvo); }catch(e){}
-          if(!texto) return;
-          const nomeEq = alvo === EQUIPE_TERC ? '🤝 terceirizada' : alvo;
-          blocos.push({grupo:'eq', D, html:
-            '<details class="lgbox"><summary><b>👷 Equipe '+esc(nomeEq)+'</b> · '+esc(ev.nome)+(alvo!==eqPrincipal?' <small style="color:var(--muted)">(frente)</small>':'')+' <small style="color:var(--muted)">· montagem '+fmtD(ev.mont).slice(0,5)+'</small></summary>'+
-              '<pre style="white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f6f8fc;border-radius:9px;padding:10px 12px;margin-top:8px">'+esc(texto)+'</pre>'+
-              '<div style="display:flex;gap:8px;margin-top:6px">'+
-                '<button class="mini" onclick="copiarEscalaEquipe(\''+ev.id+'\',\''+esc(alvo).replace(/'/g,"\\'")+'\')">📋 Copiar</button>'+
-                '<button class="mini" style="background:#0f8a4d;color:#fff" onclick="zapEscalaEquipe(\''+ev.id+'\',\''+esc(alvo).replace(/'/g,"\\'")+'\')">📲 WhatsApp</button>'+
-              '</div></details>'});
-        });
-      }catch(e){}
       /* produtor: a mensagem com o link obrigatório de foto do KM — uma vez só na semana */
       const pn = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null;
       if(pn && !jaProd.has(ev.id)){
@@ -9727,9 +9710,9 @@ function htmlLogisticaDireta(){
   });
   if(!blocos.length) return '';
   const n = g => blocos.filter(b=>b.grupo===g).length;
-  return '<details class="lgbox" open><summary><h3 style="display:inline">📋 Logística — motoristas, equipe e produtores</h3> <small style="color:var(--muted)">· semana de '+fmtD(dias[0]).slice(0,5)+' a '+fmtD(dias[6]).slice(0,5)+', sem precisar abrir o card</small></summary>'+
+  return '<details class="lgbox" open><summary><h3 style="display:inline">📋 Logística — motoristas e produtores</h3> <small style="color:var(--muted)">· semana de '+fmtD(dias[0]).slice(0,5)+' a '+fmtD(dias[6]).slice(0,5)+', sem precisar abrir o card</small></summary>'+
     '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:6px 0 10px">'+
-      '<span>🧑‍✈️ '+n('mot')+' motorista(s)</span><span>👷 '+n('eq')+' equipe(s)</span><span>🎬 '+n('prod')+' produtor(es)</span>'+
+      '<span>🧑‍✈️ '+n('mot')+' motorista(s)</span><span>🎬 '+n('prod')+' produtor(es)</span>'+
     '</div>'+
     blocos.map(b=>b.html).join('')+
   '</details>';
@@ -9741,8 +9724,8 @@ function htmlLogisticaDireta(){
 function gerarExportLogistica(){
   try{
     const dias = Array.from({length:7}, (_,i)=>somaDiaISO(logIni(), i));
-    const viagens = [], equipes = [], produtores = [];
-    const jaEq = new Set(), jaProd = new Set();
+    const viagens = [], produtores = [];
+    const jaProd = new Set();
     dias.forEach(D=>{
       let ops = []; try{ ops = (opsDoDia(D)||{}).ops || []; }catch(e){}
       ops.forEach(o=>{
@@ -9766,16 +9749,6 @@ function gerarExportLogistica(){
           viagens.push({evId:ev.id, fase, D, i:x.i, evNome:ev.nome, motorista:viagem && viagem.motorista || null,
             caminhao: (x.v && (x.v.tipo||'') + ' ' + (x.v.placa||'')).trim() || null, placa: (x.v && x.v.placa) || null, texto, vivo, recebido});
         });
-        const eqPrincipal = ev.equipe || plano(ev).equipe;
-        try{
-          equipesDoEv(ev).forEach(alvo=>{
-            if(alvo === EQUIPE_TERC && alvo === eqPrincipal) return;
-            const chave = ev.id + '|' + alvo; if(!alvo || jaEq.has(chave)) return;
-            jaEq.add(chave);
-            let texto = ''; try{ texto = msgEquipeFiltrada(ev, alvo); }catch(e){}
-            if(texto) equipes.push({evId:ev.id, equipe:alvo, evNome:ev.nome, montagem:fmtD(ev.mont).slice(0,5), texto});
-          });
-        }catch(e){}
         const pn = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null;
         if(pn && !jaProd.has(ev.id)){
           jaProd.add(ev.id);
@@ -9786,7 +9759,7 @@ function gerarExportLogistica(){
       });
     });
     if(!sb) return;
-    sb.from('plan_config').upsert({chave:'logexport:semana', dados:{gerado_em:new Date().toISOString(), viagens, equipes, produtores}, atualizado_em:new Date().toISOString()}, {onConflict:'chave'}).then(()=>{}).catch(()=>{});
+    sb.from('plan_config').upsert({chave:'logexport:semana', dados:{gerado_em:new Date().toISOString(), viagens, produtores}, atualizado_em:new Date().toISOString()}, {onConflict:'chave'}).then(()=>{}).catch(()=>{});
   }catch(e){}
 }
 function htmlViagensVivas(){
@@ -16437,91 +16410,6 @@ function mensagemEscala(ev){
   const lsem = baseCentral();
   if(lsem){ L.push(''); L.push('📅 *Minha semana* — cada um abre e vê os próprios dias:'); L.push(lsem + '#semana'); }
   return L.join('\n');
-}
-/* mensagem SÓ da equipe pedida (a principal ou uma frente) — sem as frentes das outras equipes */
-function msgEquipeFiltrada(ev, alvo){
-  const eqPrincipal = ev.equipe || plano(ev).equipe;
-  const L = [];
-  L.push('*' + ev.nome + '*');
-  L.push('');
-  L.push('🔨 *Montagem:* ' + (dia(ev.mont)===dia(fimMont(ev)) ? fmtDH(ev.mont) : periodo2(ev.mont, fimMont(ev))));
-  if(ev.evt) L.push('🎪 *Evento:* ' + (dia(ev.evt)===dia(ev.evtFim||ev.evt) ? fmtD(ev.evt) : fmtD(ev.evt)+' a '+fmtD(ev.evtFim)));
-  if(ev.desm) L.push('📤 *Desmontagem:* ' + (dia(ev.desm)===dia(fimDesm(ev)) ? fmtDH(ev.desm) : periodo2(ev.desm, fimDesm(ev))));
-  L.push('');
-  if(ev.local && ev.local!=='—') L.push('📍 ' + ev.local + (ev.cidade && ev.cidade!=='—' ? ' — ' + ev.cidade : ''));
-  else if(ev.cidade && ev.cidade!=='—') L.push('📍 ' + ev.cidade);
-  if(+ev.km) L.push('🛣️ ' + ev.km + ' km');
-  L.push('');
-  const comDias = m => {
-    if(!(ev.diasPessoa||{})[m]) return m;
-    const res = resumoDias(diasDe(ev, m));
-    return res ? m + ' (' + res + ')' : m;
-  };
-  if(alvo === eqPrincipal){
-    if(!ev.equipe && !(ev.montOp && ev.montOp.length)) L.push('👷 *Equipe:* A DEFINIR');
-    else if(temTimeDesm(ev)){
-      L.push('👷 *Montagem — equipe ' + alvo + '*' + (liderFolga(ev, alvo) ? ' _(líder de folga)_' : '') + ': ' + montadoresOp(ev, alvo).map(comDias).join(', '));
-      L.push('👷 *Desmontagem:* ' + timeDesmOp(ev, alvo).map(comDias).join(', '));
-    } else {
-      const time = montadoresOp(ev, alvo);
-      L.push('👷 *Equipe ' + alvo + '*' + (liderFolga(ev, alvo) ? ' _(líder de folga)_' : '') + (time.length ? ': ' + time.map(comDias).join(', ') : ''));
-    }
-  } else {
-    /* é uma frente: só a parte dessa equipe, sem as outras frentes do evento */
-    try{
-      (ev.etapas||[]).filter(z=>z.equipe===alvo).forEach(z=>{
-        const gente = membrosEtapa(ev, z).filter(n=>n !== z.equipe);
-        L.push('🧩 *' + z.nome + ' — equipe ' + (alvo === EQUIPE_TERC ? 'terceirizada' : alvo) + '*' +
-          (gente.length ? ': ' + gente.join(', ') : '') +
-          (z.ini ? ' _(' + fmtD(z.ini).slice(0,5) + (z.fim && z.fim !== z.ini ? ' a ' + fmtD(z.fim).slice(0,5) : '') + ')_' : ''));
-      });
-    }catch(e){}
-  }
-  if((ev.folgas||[]).filter(f=>f!==alvo).length && alvo===eqPrincipal) L.push('💤 De folga: ' + ev.folgas.filter(f=>f!==alvo).join(', '));
-  if(alvo === eqPrincipal){
-    if(ev.semCaminhao) L.push('🚫 Sem caminhão — só a equipe');
-    else if(!frotaDecidida(ev, 'mont')) L.push('🚚 Caminhão: A DEFINIR');
-    else {
-      const frTxt = descViagensFase(ev,'mont');
-      const frDTxt = temFrotaDesm(ev) ? descViagensFase(ev,'desm') : null;
-      const mot = [...new Set(((ev.escala||[]).length ? ev.escala : (plano(ev).escala || [])).map(x=>x.motorista).filter(Boolean))];
-      if(frTxt.length) L.push('🚚 ' + (frDTxt?'Montagem: ':'') + frTxt.join(' · '));
-      if(frDTxt && frDTxt.length) L.push('🚚 Desmontagem: ' + frDTxt.join(' · '));
-      if(mot.length) L.push('🧑‍✈️ Motorista: ' + mot.join(', '));
-    }
-  }
-  /* produtor: o da frente, ou o geral quando é a equipe principal */
-  if(alvo === eqPrincipal){
-    const pn2 = (ev.produtor && ev.produtor !== SEM_PRODUTOR) ? ev.produtor : null, pTel2 = pn2 ? (produtores.find(z=>z.nome===pn2)||{}).tel : null;
-    if(pn2 || ev.respNome || ev.respTel){
-      L.push('');
-      if(pn2) L.push('🎬 *Produtor:* ' + pn2 + (pTel2 ? ' — ' + pTel2 : ''));
-      if(ev.respNome || ev.respTel) L.push('📞 Contato do cliente: ' + [ev.respNome, ev.respTel].filter(Boolean).join(' — '));
-    }
-  } else {
-    try{
-      const fr = (ev.etapas||[]).find(z=>z.equipe===alvo && z.produtor);
-      if(fr){ const t3 = (produtores.find(z=>z.nome===fr.produtor)||{}).tel; L.push(''); L.push('🎬 *Produtor:* ' + fr.produtor + (t3 ? ' — ' + t3 : '')); }
-    }catch(e){}
-  }
-  const lr = (alvo && alvo !== EQUIPE_TERC) ? linkRecebi(ev, alvo) : null;
-  if(lr){ L.push(''); L.push('✅ *Recebeu a escala?* Toque aqui para confirmar:'); L.push(lr); }
-  const lsem = baseCentral();
-  if(lsem){ L.push(''); L.push('📅 *Minha semana* — cada um abre e vê os próprios dias:'); L.push(lsem + '#semana'); }
-  return L.join('\n');
-}
-function copiarEscalaEquipe(evId, alvo){
-  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
-  copiarZap(encodeURIComponent(msgEquipeFiltrada(ev, alvo)), 'equipe ' + alvo + ' de ' + ev.nome);
-}
-function zapEscalaEquipe(evId, alvo){
-  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
-  const cad = equipes.find(e=>e.nome===alvo);
-  const texto = msgEquipeFiltrada(ev, alvo);
-  const numero = zap(cad && cad.tel);
-  const url = numero ? 'https://wa.me/' + numero + '?text=' + encodeURIComponent(texto) : 'https://wa.me/?text=' + encodeURIComponent(texto);
-  window.open(url, '_blank');
-  if(!numero) toast('Sem WhatsApp cadastrado para ' + alvo + ' — abri para você escolher o contato.');
 }
 function enviarWhats(id){
   const ev = eventos.find(e=>e.id===id); if(!ev) return;
