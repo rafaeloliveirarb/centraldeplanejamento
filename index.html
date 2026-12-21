@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '21/12 15:20';
+const VERSAO = '21/12 15:35';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9747,7 +9747,7 @@ function gerarExportLogistica(){
       let ops = []; try{ ops = (opsDoDia(D)||{}).ops || []; }catch(e){}
       ops.forEach(o=>{
         const ev = o.ev; if(ev.esp || ev.manutPai) return;
-        if(!ev.estado || ev.estado === 'backlog') return; /* só manda pros motoristas depois de "Aceitar sugestão" (ou além) na Central */
+        if(!ev.sugestaoAceita && ev.estado !== 'confirmado') return; /* só manda pros motoristas depois que a sugestão foi ACEITA na Central (ou já Planejado) — "Marcar em alinhamento" sozinho não libera */
         (o.viagens||[]).forEach(x=>{
           if(x.jaLocal) return;
           const fase = x.fase || o.fase;
@@ -12954,6 +12954,7 @@ function loteAceitar(){
     if(!(ev.veiculos||[]).length) ev.veiculos = [...(a.frota||[])];
     if(!(ev.escala||[]).length) ev.escala = (a.escala||[]).map(x=>({v:x.v, motorista:x.motorista}));
     if(!ev.estado || ev.estado==='backlog') ev.estado = 'alinhamento';
+    ev.sugestaoAceita = true; /* só a partir daqui a Central Logística manda pros motoristas */
     try{ enviarParaEscala(ev.id, true); }catch(e){}
     n++; marcarPlanoSujo(); });
   salvar(); SELEC.clear(); renderQuadro(); toast('✓ Sugestão da IA aceita em ' + n + ' evento(s).');
@@ -13681,6 +13682,7 @@ function aceitar(id){
   if(!(ev.veiculos||[]).length) ev.veiculos = [...a.frota];
   if(!(ev.escala||[]).length) ev.escala = a.escala.map(x=>({v:x.v, motorista:x.motorista}));
   ev.estado = 'alinhamento';
+  ev.sugestaoAceita = true; /* só a partir daqui a Central Logística manda pros motoristas */
   salvar(); renderQuadro(); fechar('ov-ev'); toast('Sugestão aceita. O evento foi para alinhamento.');
 }
 /* separa a frota da desmontagem: começa igual à da montagem e passa a ser editável */
