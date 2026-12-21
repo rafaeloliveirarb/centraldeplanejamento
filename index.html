@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '21/12 16:15';
+const VERSAO = '21/12 17:30';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -2167,14 +2167,38 @@ function montadoresOp(ev, eq){
   const f = ev.folgas || [];
   return montadoresBase(ev, eq).filter(m => !f.includes(m));
 }
-/* a desmontagem pode ter equipe própria (ev.timeD); sem isso, desmonta quem montou */
+/* a desmontagem pode ter equipe própria (ev.timeD); sem isso, desmonta quem montou.
+   ev.descTerc: a desmontagem (só ela) é feita por uma empresa terceirizada — ninguém da casa trabalha nesses dias */
+const desmTerc = ev => !!ev.descTerc;
 const temTimeDesm = ev => Array.isArray(ev.timeD);
-function timeDesmBase(ev, eq){ return temTimeDesm(ev) ? ev.timeD : montadoresBase(ev, eq); }
-function timeDesmOp(ev, eq){ const f = ev.folgas || []; return timeDesmBase(ev, eq).filter(m => !f.includes(m)); }
+function timeDesmBase(ev, eq){ if(desmTerc(ev)) return []; return temTimeDesm(ev) ? ev.timeD : montadoresBase(ev, eq); }
+function timeDesmOp(ev, eq){ if(desmTerc(ev)) return []; const f = ev.folgas || []; return timeDesmBase(ev, eq).filter(m => !f.includes(m)); }
 /* todo mundo que pisa no evento, nas duas fases */
 function pessoasOp(ev, eq){ return [...new Set([...montadoresOp(ev, eq), ...timeDesmOp(ev, eq)])]; }
+function terceirizarDesm(id, ligar){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  if(ligar){ ev.descTerc = true; ev.timeD = null; }
+  else { delete ev.descTerc; }
+  agendarEscalaEv(id);
+  salvar(); renderQuadro(); verEvento(id);
+  toast(ligar ? '🤝 Desmontagem terceirizada — escreva o nome da empresa abaixo.' : 'A desmontagem voltou a ser com a equipe da casa.');
+}
 function blocoEquipeDesm(ev, eq){
   if(eq===EQUIPE_TERC || !ev.desm) return '';
+  if(desmTerc(ev)){
+    return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px dashed var(--line)">'+
+      '<b style="font-size:13px">📤 Equipe da desmontagem</b>'+
+      '<span style="color:var(--muted);font-size:12px"><b style="color:var(--ink2)">'+fmtD(ev.desm)+(dia(ev.desm)!==dia(fimDesm(ev))?' a '+fmtD(fimDesm(ev)):'')+'</b></span>'+
+      '<span style="flex:1"></span>'+
+      '<button class="mini" onclick="terceirizarDesm(\''+ev.id+'\',false)">Desmontar com equipe da casa</button>'+
+      '</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">'+
+      '<span class="mtag" style="background:#f3f0fb;color:#6b5bb5;font-weight:700">🤝 TERCEIRIZADA</span>'+
+      '<input value="'+String(ev.descTercEmpresa||'').replace(/"/g,'&quot;')+'" placeholder="empresa terceirizada — quem vai desmontar" style="flex:1;min-width:210px;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;font-size:13px" onchange="setCampo(\''+ev.id+'\',\'descTercEmpresa\',this.value.trim())">'+
+      '<input type="number" min="0" value="'+(+ev.descTercValor||'')+'" placeholder="R$" title="Valor combinado com a terceirizada" style="width:110px;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;font-size:13px" onchange="setCampo(\''+ev.id+'\',\'descTercValor\',+this.value||null)">'+
+      '</div>'+
+      '<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Ninguém da casa fica escalado para os dias de desmontagem.</div>';
+  }
   const sep = temTimeDesm(ev);
   const cab = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px dashed var(--line)">'+
     '<b style="font-size:13px">📤 Equipe da desmontagem</b>'+
@@ -2183,6 +2207,7 @@ function blocoEquipeDesm(ev, eq){
     (sep
       ? '<button class="mini" onclick="separarTimeDesm(\''+ev.id+'\',false)">Desmontar com a equipe da montagem</button>'
       : '<button class="mini" onclick="separarTimeDesm(\''+ev.id+'\',true)">Usar equipe diferente</button>')+
+    '<button class="mini" style="border-color:#6b5bb5;color:#6b5bb5" onclick="terceirizarDesm(\''+ev.id+'\',true)">🤝 Terceirizar desmontagem</button>'+
     '</div>';
   if(!sep)
     return cab + '<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Desmonta quem montou: <b style="color:var(--ink2)">'+(ev.semLider ? montadoresOp(ev, eq).length+' montador(es) (sem o líder)' : eq+' + '+montadoresOp(ev, eq).length+' montador(es)')+'</b>. Se a desmontagem for com outra equipe, clique em "Usar equipe diferente".</div>';
@@ -2260,7 +2285,7 @@ function diasDe(ev, nome){
     const eqE = ev.equipe || plano(ev).equipe, out = new Set();
     etM.forEach(x=>diasEntre(x.ini, x.fim || x.ini).forEach(d=>out.add(d)));
     etD.forEach(x=>diasEntre(x.ini, x.fim || x.ini).forEach(d=>out.add(d)));
-    const naDesm = temTimeDesm(ev) ? (nome===eqE || timeDesmOp(ev, eqE).includes(nome)) : (nome===eqE || montadoresOp(ev, eqE).includes(nome));
+    const naDesm = desmTerc(ev) ? false : (temTimeDesm(ev) ? (nome===eqE || timeDesmOp(ev, eqE).includes(nome)) : (nome===eqE || montadoresOp(ev, eqE).includes(nome)));
     const naMont = nome===eqE || montadoresOp(ev, eqE).includes(nome);
     if(naMont) diasAntes(ev).forEach(d=>out.add(d));
     if(!etM.length && naMont) diasEntre(ev.mont, fimMont(ev)).forEach(d=>out.add(d));
@@ -2268,11 +2293,11 @@ function diasDe(ev, nome){
     const jan = new Set(janelaDias(ev));
     return [...out].filter(d=>jan.has(d)).sort();
   }
-  if(!temTimeDesm(ev)) return diasEquipe(ev);
+  if(!temTimeDesm(ev) && !desmTerc(ev)) return diasEquipe(ev);
   const eq = ev.equipe || plano(ev).equipe;
   const out = [];
   const emM = nome===eq || montadoresOp(ev, eq).includes(nome);
-  const emD = nome===eq || timeDesmOp(ev, eq).includes(nome);
+  const emD = desmTerc(ev) ? false : (nome===eq || timeDesmOp(ev, eq).includes(nome));
   if(emM) diasAntes(ev).concat(diasEntre(ev.mont, fimMont(ev))).forEach(d=>{ if(!out.includes(d)) out.push(d); });
   if(emD) diasEntre(ev.desm, fimDesm(ev)).forEach(d=>{ if(!out.includes(d)) out.push(d); });
   return out.sort();
@@ -3905,9 +3930,17 @@ function opsDoDia(D){
       });
     }
     /* quem trabalha no dia */
-    const pessoas = pessoasNaEscala(ev).filter(pp => diasDe(ev, pp.nome).includes(D))
+    const rosterCompleto = pessoasNaEscala(ev);
+    const pessoas = rosterCompleto.filter(pp => diasDe(ev, pp.nome).includes(D))
       .map(pp => Object.assign({}, pp, {mt: manutDia(ev, pp.nome, D)}));
-    if(!fase && !viagens.length && !pessoas.length) return;
+    /* dia dentro da montagem/desmontagem, mas toda a equipe (sem contar produtor) que normalmente
+       trabalharia está de folga nesse dia (e não tem caminhão saindo): não tem montagem/desmontagem
+       de verdade acontecendo — não aparece. Exceção: desmontagem terceirizada aparece mesmo sem
+       gente da casa (é a empresa de fora que faz). */
+    const rosterEquipe = rosterCompleto.filter(pp=>!pp.prod);
+    const pessoasEquipe = pessoas.filter(pp=>!pp.prod);
+    const tudoFolga = fase && !pessoasEquipe.length && !viagens.length && rosterEquipe.length>0 && !(fase==='desm' && desmTerc(ev));
+    if((!fase && !viagens.length && !pessoas.length) || tudoFolga) return;
     const lista = fase==='desm' ? dD : dM;
     const antes = !fase ? servicoAntesDia(ev, D) : null;
     const fora = !fase && !viagens.length && !antes;   /* alguém marcado num dia que não é de montagem nem de desmontagem */
@@ -18635,11 +18668,13 @@ function cardTV(o, D){
        : ((o.hora && !o.fora) ? '<div class="tv-hor"><span>'+(o.fase==='desm'?'desmontagem':'montagem')+' às <b>'+o.hora+'</b></span></div>' : ''))+
     (o.viagens.length && !camDecidido ? '<div class="tv-lin">🚚 <b style="color:#ffd88a">A definir</b></div>' : '')+
     (o.viagens.length && camDecidido ? '<div class="tv-lin">'+o.viagens.map(x=>'<span class="tv-cam'+((x.manut||(!x.motorista&&!x.jaLocal))?' ruim':'')+'">'+esc(x.v.tipo+' '+x.v.placa)+(function(){ try{ if(!ehCarreta(x.v)) return ''; const c = cavaloObj(cavaloDe(o.ev, x.fase||o.fase, x.v.id)); return c ? ' 🚛 '+esc(c.placa) : ''; }catch(e){ return ''; } })()+(function(){ const cg = cargaViagem(o.ev, x.fase||o.fase, x.i); return cg ? ' · 📦 '+esc(cg) : ''; })()+' · '+(x.jaLocal?'já no local':esc(x.motorista||'SEM MOTORISTA'))+(x.motorista && !x.jaLocal && motoristaNaBase(x.motorista, D) ? ' ⚠ está na BASE' : '')+(x.hSai?' · sai '+x.hSai:'')+(x.junto?' 🔗':'')+'</span>').join('')+'</div>' : '')+
-    (eqDecidida
-      ? (o.ev.equipe === EQUIPE_TERC
-          ? '<div class="tv-lin">🤝 <b style="color:#9fd4ff">EQUIPE TERCEIRIZADA</b>'+(o.ev.tercEmpresa ? ' · '+esc(o.ev.tercEmpresa) : '')+'</div>'
-          : (semLider.length ? equipesTV(o, false, naFrenteTV(o, D)) : ''))
-      : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>')+
+    (o.fase==='desm' && o.ev.descTerc
+      ? '<div class="tv-lin">🤝 <b style="color:#9fd4ff">DESMONTAGEM TERCEIRIZADA</b>'+(o.ev.descTercEmpresa ? ' · '+esc(o.ev.descTercEmpresa) : '')+'</div>'
+      : (eqDecidida
+        ? (o.ev.equipe === EQUIPE_TERC
+            ? '<div class="tv-lin">🤝 <b style="color:#9fd4ff">EQUIPE TERCEIRIZADA</b>'+(o.ev.tercEmpresa ? ' · '+esc(o.ev.tercEmpresa) : '')+'</div>'
+            : (semLider.length ? equipesTV(o, false, naFrenteTV(o, D)) : ''))
+        : '<div class="tv-lin">👷 <b style="color:#ffd88a">A definir</b></div>'))+
     produtorTV(o)+
     frentesTVbloco(o, D)+
     (function(){ if(o.fase === 'desm') return ''; try{
