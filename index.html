@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '21/12 14:40';
+const VERSAO = '21/12 15:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9747,6 +9747,7 @@ function gerarExportLogistica(){
       let ops = []; try{ ops = (opsDoDia(D)||{}).ops || []; }catch(e){}
       ops.forEach(o=>{
         const ev = o.ev; if(ev.esp || ev.manutPai) return;
+        if(!ev.estado || ev.estado === 'backlog') return; /* só manda pros motoristas depois de "Aceitar sugestão" (ou além) na Central */
         (o.viagens||[]).forEach(x=>{
           if(x.jaLocal) return;
           const fase = x.fase || o.fase;
