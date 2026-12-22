@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 18:05';
+const VERSAO = '22/12 18:35';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -10083,13 +10083,19 @@ function abrirParadaAvulsa(vid, D, pid, evFixo){
       '<input id="pa-obs" value="'+_lgEsc(p ? p.obs||'' : '').replace(/"/g,'&quot;')+'" placeholder="ex.: falar com o Sérgio, peça já está paga" style="width:100%;'+inp+'"></div>'+
     (function(){   /* vincular a um evento (montagem ou desmontagem) */
       const sel = p ? (p.ev || '') + '|' + (p.evFase || 'mont') : (evFixo ? evFixo.id + '|' + (evFixo.fase||'mont') : '');
+      const temVinculo = !!(p ? p.ev : evFixo);
       const L = eventosParaVincular(p ? p.dia : (D || HOJE));
       return '<div style="margin-top:12px"><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">🔗 Vincular a um evento (opcional) — serve para parada ligada a uma montagem ou desmontagem</label>'+
         '<select id="pa-ev" style="width:100%;'+inp+'" onchange="paVincMudou(this)">'+
           '<option value="" data-dia="">— nenhum, é só uma parada do caminhão —</option>'+
           L.map(z=>'<option value="'+z.id+'|'+z.fase+'" data-dia="'+z.dia+'" '+((z.id+'|'+z.fase)===sel?'selected':'')+'>'+_lgEsc(z.rot)+'</option>').join('')+
         '</select>'+
-        '<small id="pa-ev-dica" style="display:block;font-size:11.5px;color:var(--muted);margin-top:4px"></small></div>';
+        '<small id="pa-ev-dica" style="display:block;font-size:11.5px;color:var(--muted);margin-top:4px"></small>'+
+        '<div id="pa-ordem-wrap" style="margin-top:8px;'+(temVinculo?'':'display:none')+'">'+
+          '<label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Esta parada é, em relação ao evento vinculado</label>'+
+          '<label style="margin-right:16px;font-size:13px;cursor:pointer"><input type="radio" name="pa-ordem" value="antes" '+((p && p.ordem==='antes')?'checked':'')+'> antes de ir pro evento</label>'+
+          '<label style="font-size:13px;cursor:pointer"><input type="radio" name="pa-ordem" value="depois" '+(!(p && p.ordem==='antes')?'checked':'')+'> depois (ou no caminho normal)</label>'+
+        '</div></div>';
     })()+
     '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">'+
       '<button class="mini" style="font-weight:800;background:#1c4fa0;border-color:#1c4fa0;color:#fff;padding:10px 18px" onclick="salvarParadaAvulsa('+(pid ? '\''+pid+'\'' : 'null')+')">'+(p ? '💾 Salvar' : '➕ Criar parada')+'</button>'+
@@ -10128,6 +10134,8 @@ function paFicaMudou(chk){
 function paVincMudou(sel){
   const o = sel.selectedOptions[0], d = o ? (o.dataset.dia || '') : '';
   const cd = document.getElementById('pa-d'), dica = document.getElementById('pa-ev-dica');
+  const ordemWrap = document.getElementById('pa-ordem-wrap');
+  if(ordemWrap) ordemWrap.style.display = sel.value ? '' : 'none';
   if(d && cd){
     cd.value = d;
     cd.style.borderColor = '#1c4fa0';
@@ -10138,8 +10146,10 @@ function salvarParadaAvulsa(pid){
   const g = i => String((document.getElementById(i)||{}).value || '').trim();
   const tit = g('pa-tit'); if(!tit) return toast('Escreva o que o caminhão vai fazer.');
   const vinc = String((document.getElementById('pa-ev')||{}).value || '').split('|');
+  const ordemEl = document.querySelector('input[name="pa-ordem"]:checked');
   const dados = {v: g('pa-v'), dia: g('pa-d') || HOJE, hora: g('pa-h') || null, motorista: g('pa-mot') || null, titulo: tit.slice(0,90), local: g('pa-loc').slice(0,140) || null, obs: g('pa-obs').slice(0,140) || null,
     ev: vinc[0] || null, evFase: vinc[0] ? (vinc[1] || 'mont') : null,
+    ordem: (vinc[0] && ordemEl && ordemEl.value === 'antes') ? 'antes' : null,
     fica: (document.getElementById('pa-fica')||{}).checked ? (g('pa-fica-ate') || g('pa-d') || HOJE) : null};
   if(dados.fica && dados.fica < dados.dia) dados.fica = dados.dia;
   CONFIG.paradas = (CONFIG.paradas || []).filter(p=>p && p.dia >= somaDiaISO(HOJE, -30));   /* limpa as muito antigas */
@@ -10254,6 +10264,13 @@ function rotCamHoraExtra(pid, val){
   const p = (CONFIG.paradas||[]).find(z=>z.id===pid); if(!p) return;
   p.hora = val || null; salvar(); renderLogistica();
 }
+/* hora menos N minutos, sem passar de 00:00 (só para ordenar; nunca é a hora exibida) */
+function minusMin(hhmm, min){
+  const mm = /^(\d{1,2}):(\d{2})/.exec(hhmm||'');
+  let total = mm ? (+mm[1])*60 + (+mm[2]) : 0;
+  total = Math.max(0, total - min);
+  return String(Math.floor(total/60)).padStart(2,'0') + ':' + String(total%60).padStart(2,'0');
+}
 function roteirosDoDia(D){
   const porV = {};
   (opsDoDia(D).ops || []).forEach(o=>o.viagens.forEach(x=>{
@@ -10274,10 +10291,17 @@ function roteirosDoDia(D){
   paradasAvulsas(D).forEach(p=>{
     const v = veicParada(p.v); if(!v) return;
     const evV = p.ev ? eventos.find(z=>z.id===p.ev) : null;
+    /* sem horário próprio: "antes do evento" entra um pouco antes da saída do evento vinculado;
+       "depois" (ou sem vínculo) fica no fim, como sempre */
+    let saiCalc = p.hora || '';
+    if(!saiCalc && p.ordem === 'antes' && evV && porV[v.id]){
+      const irmã = porV[v.id].paradas.find(x=>!x.extra && x.ev && x.ev.id === evV.id && x.fase === (p.evFase||'mont'));
+      if(irmã) saiCalc = minusMin(irmã.sai || irmã.sug || '07:00', 1);
+    }
     (porV[v.id] = porV[v.id] || {v, paradas: []}).paradas.push({
       extra: true, id: p.id, titulo: p.titulo, local: p.local || '', obs: p.obs || '', mot: p.motorista || null,
       ev: evV || null, evFase: p.evFase || null, ficaAte: (p.fica && p.fica >= D) ? p.fica : null,
-      fase: 'extra', hora: p.hora || null, sai: p.hora || '', sug: '', chega: '',
+      fase: 'extra', hora: p.hora || null, sai: saiCalc, sug: '', chega: '', ordem: p.ordem || null,
       jaLocal: false, motorista: null, fica: null, manut: false, editavel: false});
   });
   const L = Object.values(porV);
@@ -10511,6 +10535,7 @@ function htmlCaminhoesTab(dias){
           motoristas.slice().sort((a,b)=>(a.agregado?1:0)-(b.agregado?1:0)).map(m=>'<option '+(m.nome===z.x.motorista?'selected':'')+' '+(m.situacao!=='Ativo'?'disabled':'')+'>'+_lgEsc(m.nome)+(m.agregado?' (agregado)':'')+'</option>').join('')+
         '</select>'+
         '<input value="'+String(cg).replace(/"/g,'&quot;')+'" placeholder="o que está carregando…" style="flex:1;min-width:160px;border:1px solid '+(cg?'#5b3fa8':'var(--line)')+';border-radius:7px;padding:5px 8px;font-size:12px'+(cg?';color:#5b3fa8;font-weight:600':'')+'" onchange="setCargaViagem(\''+z.ev.id+'\',\''+z.fase+'\','+z.x.i+',this.value)">'+
+        '<button class="mini" style="color:#5b3fa8;border-color:#cdbcf2" title="O motorista vai precisar passar em outro lugar antes ou depois deste evento" onclick="abrirParadaAvulsa(\''+v2.id+'\',\''+D+'\',null,{id:\''+z.ev.id+'\',fase:\''+z.fase+'\'})">➕ parada</button>'+
         '<button class="mini danger" title="Tirar este caminhão do evento" onclick="lgRemoverViagem(\''+z.ev.id+'\','+z.x.i+',\''+z.fase+'\')">Tirar</button>'+
       '</div>';
     }).join('') : '<div style="font-size:12px;color:var(--muted);padding:4px 0">Nenhum caminhão vinculado ainda.</div>';
