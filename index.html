@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 13:40';
+const VERSAO = '22/12 15:05';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9592,9 +9592,6 @@ function renderLogistica(){
       return '<div class="lgjun"><b>'+rotDia(s.D)+'</b> · '+(s.fase==='desm'?'📤 desmontagem':'🔨 montagem')+': <b>'+[...s.nomesA, ...s.nomesB].map(_lgEsc).join('</b> + <b>')+'</b> ficam a ≈'+s.km+' km e a carga ('+num(s.vol)+' m³) cabe no <b>'+_lgEsc(s.v.tipo+' '+s.v.placa)+'</b>.'+
         '<span class="lgeco">economia ≈ '+ec.km+' km · '+ec.litros+' L de diesel · R$ '+num(ec.reais)+(s.livre ? ' · libera o '+_lgEsc(s.livre.tipo+' '+s.livre.placa) : '')+'</span>'+
         ' <button class="mini" onclick="lgJuntar(\''+s.D+'\',\''+s.idsA.join('+')+'\',\''+s.idsB.join('+')+'\',\''+s.fase+'\')">🔗 Juntar</button></div>'; }).join('')+'</details>' : '';
-  const ret = retornosCaminhoes();
-  const blocoRet = '<details class="lgbox"'+''+'><summary><h3 style="display:inline">🚚 Caminhões que saem hoje</h3>'+(ret.length?' <b style="color:#1c5fb8">· '+ret.length+'</b>':' <small style="color:var(--muted)">· nenhum</small>')+' <small style="color:var(--muted)">— marque aqui se algum ficou no local</small></summary>'+
-    (ret.length ? htmlRetornos(ret) : '<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Nenhum caminhão sai hoje.</div>')+'</details>';
   const cockpit = lgCockpitHtml(dias, dados, confV + confM);
   const vista = lgVista();
   const topo =
@@ -9604,16 +9601,17 @@ function renderLogistica(){
       '<button class="pill" style="background:#a86412;color:#fff;border-color:#a86412" title="A programação de amanhã inteira numa mensagem só, pronta para o grupo" onclick="abrirResumoDia(1)">📣 Resumo de amanhã</button>'+
       pillPendencias()+
       (LG_UNDO.length ? '<button class="pill" title="'+_lgEsc(LG_UNDO[LG_UNDO.length-1].rotulo)+' (Ctrl+Z)" onclick="lgDesfazer()">↩ Desfazer ('+LG_UNDO.length+')</button>' : '')+
-      (vista==='semana' ? '<button class="pill" onclick="logMover(-7)">‹ semana</button><button class="pill" onclick="logMover(-1)">‹</button><button class="pill" onclick="logMover(0)">Hoje</button><button class="pill" onclick="logMover(1)">›</button><button class="pill" onclick="logMover(7)">semana ›</button>' : '')+
+      ((vista==='semana'||vista==='caminhoes') ? '<button class="pill" onclick="logMover(-7)">‹ semana</button><button class="pill" onclick="logMover(-1)">‹</button><button class="pill" onclick="logMover(0)">Hoje</button><button class="pill" onclick="logMover(1)">›</button><button class="pill" onclick="logMover(7)">semana ›</button>' : '')+
     '</div>'+
-    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+[['semana','📅 Semana'],['horas','🕐 Horas do dia'],['lista','📱 Lista']].map(x=>'<button class="pill'+(vista===x[0]?' on':'')+'" style="'+(vista===x[0]?'background:#1c4fa0;color:#fff;border-color:#1c4fa0':'')+'" onclick="LG_VISTA=\''+x[0]+'\';renderLogistica()">'+x[1]+'</button>').join('')+'</div>';
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+[['semana','📅 Semana'],['horas','🕐 Horas do dia'],['lista','📱 Lista'],['caminhoes','🚚 Caminhões']].map(x=>'<button class="pill'+(vista===x[0]?' on':'')+'" style="'+(vista===x[0]?'background:#1c4fa0;color:#fff;border-color:#1c4fa0':'')+'" onclick="LG_VISTA=\''+x[0]+'\';renderLogistica()">'+x[1]+'</button>').join('')+'</div>';
   let corpo;
   if(vista === 'horas') corpo = htmlHoras();
   else if(vista === 'lista') corpo = htmlLista();
+  else if(vista === 'caminhoes') corpo = htmlCaminhoesTab(dias);
   else corpo =
-    blocoRet + blocoJun + htmlDoca(dias) +
+    blocoJun + htmlDoca(dias) +
     '';
-  box.innerHTML = topo + cockpit + htmlLogisticaDireta() + htmlViagensVivas() + htmlConfirma() + htmlRoteiros() + corpo;
+  box.innerHTML = topo + cockpit + htmlLogisticaDireta() + htmlViagensVivas() + htmlRoteiros() + corpo;
   /* posições novas de 45 em 45 segundos enquanto o painel estiver aberto */
   if(Date.now() - LG_LOCS_T > 45000){
     LG_LOCS_T = Date.now();
@@ -9671,7 +9669,6 @@ function horaSaiu(hs, l, x, D){
 function tempoPills(hs, l, ev, fase, x, D){
   const pill = (rot, val, cor, extra) => '<span style="display:inline-flex;gap:5px;align-items:center;border:1px solid '+(val?cor:'var(--line)')+';background:'+(val?cor+'14':'transparent')+';border-radius:9px;padding:3px 9px;font-size:12.5px;color:'+(val?cor:'#9aa3b8')+';font-weight:700">'+rot+' <b style="font-size:14px">'+(val||'—')+'</b>'+(extra||'')+'</span>';
   const prev = (x && (x.hSai || x.hora)) || (hs && hs.saida) || '';
-  const noLocal = (hs && hs.inicio) || String((fase==='desm' ? ev.desm : ev.mont) || '').slice(11,16) || '';
   const sa = horaSaiu(hs, l, x, D);
   let atraso = '';
   if(prev && sa && sa.real){
@@ -9683,7 +9680,6 @@ function tempoPills(hs, l, ev, fase, x, D){
   return '<div style="flex-basis:100%;display:flex;gap:7px;flex-wrap:wrap;margin-top:4px">'+
     pill('⏰ tem que sair', prev, '#a86412') +
     pill('▶ saiu', sa && sa.h, sa && sa.real ? '#b0483c' : '#8a93a8', atraso) +
-    pill('🏁 no local às', noLocal, '#5b6b96') +
     pill('✅ chegou', l && l.chegou, '#0f8a4d') +
     ((l && l.saiu) ? pill('🔙 saiu do local', l.saiu, '#c47a1e') : '') +
     ((l && l.voltou) ? pill('🏠 voltou', l.voltou, '#1c4fa0') : '') +
@@ -10312,41 +10308,6 @@ function rotCamHora(evId, i, val, fase){
   marcarPlanoSujo(); limparSecCache(); salvar(); renderQuadro(); renderLogistica();
   toast(val ? '🧭 Saída desta parada marcada para ' + val + ' — a ordem do roteiro segue as horas.' : '🧭 Hora apagada — volta para a sugestão da Central.');
 }
-/* ===== ✔ quem já confirmou a escala (hoje e amanhã) ===== */
-function htmlConfirma(){
-  const blocos = [];
-  let pend = 0, tot = 0;
-  [HOJE, somaDiaISO(HOJE, 1)].forEach(D=>{
-    (((opsDoDia(D) || {}).ops) || []).filter(o=>!o.fora && !o.ev.manutPai).forEach(o=>{
-      if(blocos.some(b=>b.o.ev.id === o.ev.id)) return;   /* evento com os 2 dias: entra uma vez */
-      const eq = o.ev.equipe;
-      const itens = [];
-      if(eq && eq !== EQUIPE_TERC && !o.ev.semLider){
-        const vz = VISTOS[o.ev.id + ':' + slugVisto(eq)];
-        itens.push({rot:'👑 ' + eq, ok: !!vz, hh: vz ? vz.hhmm : '', b:'<button class="mini" title="Mandar a escala no WhatsApp do líder (vai com o link de confirmar)" onclick="enviarWhats(\''+o.ev.id+'\')">📲 cobrar</button>'});
-      }
-      o.viagens.filter(x=>!x.jaLocal && x.motorista).forEach(x=>{
-        const fz = x.fase || o.fase;
-        const l = LOCS[[o.ev.id, fz, D, x.i].join('|')];
-        itens.push({rot:'🧑‍✈️ ' + x.motorista, ok: !!l, hh: l ? 'abriu o link' : '', b:'<button class="mini" title="Mandar a logística + link no WhatsApp do motorista" onclick="zapViagem(\''+o.ev.id+'\',\''+fz+'\','+x.i+')">📲 cobrar</button>'});
-      });
-      if(!itens.length) return;
-      tot += itens.length; pend += itens.filter(z=>!z.ok).length;
-      blocos.push({D, o, itens});
-    });
-  });
-  if(!blocos.length) return '';
-  const corpo = blocos.map(b=>
-    '<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px dashed var(--line)">'+
-      '<b style="font-size:12.5px;min-width:200px;cursor:pointer" onclick="verEvento(\''+b.o.ev.id+'\')">'+(b.o.fase==='desm'?'📤 ':'🔨 ')+_lgEsc(nomeTV(b.o.ev.nome))+' <small style="color:var(--muted);font-weight:500">'+fmtD(b.D).slice(0,5)+'</small></b>'+
-      b.itens.map(z=>'<span style="display:inline-flex;gap:6px;align-items:center;border:1px solid '+(z.ok?'#0f8a4d':'#e8c08a')+';background:'+(z.ok?'#eef9f1':'#fffaf0')+';border-radius:9px;padding:3px 9px;font-size:12.5px;font-weight:700;color:'+(z.ok?'#0f8a4d':'#a86412')+'">'+
-        (z.ok ? '✔ ' : '⏳ ')+_lgEsc(z.rot)+(z.ok && z.hh ? ' <small style="font-weight:500">'+_lgEsc(z.hh)+'</small>' : '')+(z.ok ? '' : ' '+z.b)+'</span>').join('')+
-    '</div>').join('');
-  return '<details class="lgbox"'+(pend ? ' open' : '')+'><summary><h3 style="display:inline">✔ Confirmação da escala</h3> '+
-    (pend ? '<b style="color:#a86412">· '+pend+' ainda não confirmaram</b>' : '<b style="color:#0f8a4d">· todo mundo confirmou</b>')+
-    ' <small style="color:var(--muted)">— hoje e amanhã · o líder confirma pelo link da escala, o motorista confirma abrindo o link da viagem</small></summary>'+
-    '<div style="margin-top:6px">'+corpo+'</div></details>';
-}
 function htmlRoteiros(){
   const D = somaDiaISO(HOJE, LG_ROT_D);
   const L = roteirosDoDia(D);
@@ -10398,6 +10359,15 @@ function htmlRoteiros(){
     }).join('<span style="color:var(--muted);font-weight:800">→</span>');
     const ult = r.paradas[r.paradas.length-1];
     const fimNoLocal = ult && (ult.fica || ult.ficaAte);
+    const podeFicar = D === HOJE && ult && !ult.extra && !ult.jaLocal && !fimNoLocal;
+    const selFicou = podeFicar ? (function(){
+      const opts = (ult.fase === 'mont' && ult.ev.desm ? '<option value="desm">até a desmontagem ('+fmtD(ult.ev.desm).slice(0,5)+')</option>' : '')+
+        '<option value="'+somaDiaISO(HOJE,1)+'">até amanhã ('+fmtD(somaDiaISO(HOJE,1)).slice(0,5)+')</option>'+
+        '<option value="'+somaDiaISO(HOJE,2)+'">até '+fmtD(somaDiaISO(HOJE,2)).slice(0,5)+'</option>'+
+        '<option value="outra">outra data…</option>';
+      return '<select class="mini" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:12px;cursor:pointer" onclick="event.stopPropagation()" onchange="if(this.value){ficouNoLocal(\''+ult.ev.id+'\',\''+ult.fase+'\',\''+r.v.id+'\',this.value)}">'+
+        '<option value="">🅿 Ficou no local…</option>'+opts+'</select>';
+    })() : '';
     return '<div style="border:1px solid '+(varias?'#e8c08a':'var(--line)')+';background:'+(varias?'#fffaf2':'#fff')+';border-radius:10px;padding:8px 11px;margin-bottom:8px">'+
       '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px">'+
         '<b style="font-size:13.5px">'+(r.v.cavalo?'🚛':'🚚')+' '+_lgEsc(r.v.tipo+' '+r.v.placa)+'</b>'+
@@ -10405,6 +10375,7 @@ function htmlRoteiros(){
           : (r.paradas.some(p=>!p.extra) ? '<span class="tag" style="color:#b0483c">sem motorista</span>' : ''))+
         (varias ? '<span class="tag" style="color:#a86412;font-weight:800">'+r.paradas.length+' paradas no dia</span>' : '')+
         '<button class="mini" style="margin-left:auto;color:#5b3fa8;border-color:#cdbcf2" title="Acrescentar um destino sem card neste caminhão (fornecedor, retirada, entrega…)" onclick="abrirParadaAvulsa(\''+r.v.id+'\',\''+D+'\')">➕ parada</button>'+
+        selFicou+
       '</div>'+
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px">'+
         '<span style="color:var(--muted)">🏭 Galpão</span><span style="color:var(--muted);font-weight:800">→</span>'+paradas+
@@ -10419,6 +10390,101 @@ function htmlRoteiros(){
     (LG_ROT_D < 0 ? '<div style="font-size:12px;color:var(--muted);background:#f4f6fb;border-radius:8px;padding:6px 9px;margin-bottom:8px">🕐 Dia que já passou — mostrando como foi. Dá para mexer nas horas e nas paradas, mas só vale como registro.</div>' : '')+
     (L.length ? L.map(linha).join('') : '<div style="font-size:12.5px;color:var(--muted)">Nenhum caminhão '+(LG_ROT_D<0?'saiu':'sai')+' neste dia.</div>')+
   '</details>';
+}
+/* ===== 🚚 aba CAMINHÕES do Painel: escolher caminhão + motorista e vincular ao evento com um clique,
+   e marcar o que cada caminhão está carregando — sem precisar abrir o card do evento ===== */
+function eventosDoDiaParaVinculo(D){
+  const out = []; const vistos = new Set();
+  try{
+    (opsDoDia(D).ops||[]).forEach(o=>{
+      if(o.fora || o.ev.manutPai || o.ev.esp) return;
+      const k = o.ev.id + '|' + (o.fase||'mont'); if(vistos.has(k)) return; vistos.add(k);
+      out.push({evId:o.ev.id, fase:o.fase||'mont', label:(o.fase==='desm'?'📤 ':'🔨 ')+nomeTV(o.ev.nome)});
+    });
+  }catch(e){}
+  return out;
+}
+/* liga um caminhão a um evento (nova viagem) sem abrir o card do evento */
+function lgAddViagem(evId, vid, fase, motorista, carga){
+  if(!evId || !vid) return toast('Escolha o evento e o caminhão.');
+  addVeiculo(evId, vid, fase);
+  const ev = eventos.find(e=>e.id===evId); if(!ev){ try{ fechar('ov-ev'); }catch(e){} return; }
+  const dz = fase==='desm' && temFrotaDesm(ev);
+  const i = frotaDo(ev, dz?'desm':'mont').length - 1;
+  if(motorista) setMotorista(evId, i, motorista, fase);
+  if(carga) setCargaViagem(evId, fase, i, carga);
+  try{ fechar('ov-ev'); }catch(e){}
+  renderLogistica();
+}
+/* troca o motorista de uma viagem já vinculada, sem abrir o card do evento */
+function lgSetMotoristaViagem(evId, vaga, nome, fase){
+  setMotorista(evId, vaga, nome, fase);
+  try{ fechar('ov-ev'); }catch(e){}
+  renderLogistica();
+}
+/* tira um caminhão do evento, sem abrir o card do evento */
+function lgRemoverViagem(evId, vaga, fase){
+  if(!confirm('Tirar este caminhão do evento?')) return;
+  removerVeiculo(evId, vaga, fase);
+  try{ fechar('ov-ev'); }catch(e){}
+  renderLogistica();
+}
+function htmlCaminhoesTab(dias){
+  const selMotoristaHtml = (idAttr, atual) => '<select id="'+idAttr+'" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:140px">'+
+    '<option value="">A definir</option>'+
+    motoristas.slice().sort((a,b)=>(a.agregado?1:0)-(b.agregado?1:0)).map(m=>'<option '+(m.nome===atual?'selected':'')+' '+(m.situacao!=='Ativo'?'disabled':'')+'>'+_lgEsc(m.nome)+(m.agregado?' (agregado)':'')+'</option>').join('')+
+    '</select>';
+  const corpo = dias.map(D=>{
+    let ops = []; try{ ops = (opsDoDia(D)||{}).ops||[]; }catch(e){}
+    const linhas = [];
+    ops.forEach(o=>{
+      if(o.fora || o.ev.manutPai) return;
+      (o.viagens||[]).forEach(x=>{
+        if(x.jaLocal) return;
+        linhas.push({ev:o.ev, fase:x.fase||o.fase, x});
+      });
+    });
+    const evOpts = eventosDoDiaParaVinculo(D);
+    const linhasHtml = linhas.length ? linhas.map(z=>{
+      const v2 = z.x.v;
+      const cg = cargaViagem(z.ev, z.fase, z.x.i);
+      return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px">'+
+        '<b style="min-width:150px">🚚 '+_lgEsc(v2.tipo+' '+v2.placa)+'</b>'+
+        '<span style="flex:1;min-width:170px"><a href="#" onclick="event.preventDefault();verEvento(\''+z.ev.id+'\')" style="color:inherit;font-weight:700">'+(z.fase==='desm'?'📤 ':'🔨 ')+_lgEsc(nomeTV(z.ev.nome))+'</a></span>'+
+        '<select style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:140px" onchange="lgSetMotoristaViagem(\''+z.ev.id+'\','+z.x.i+',this.value,\''+z.fase+'\')">'+
+          '<option value="">A definir</option>'+
+          motoristas.slice().sort((a,b)=>(a.agregado?1:0)-(b.agregado?1:0)).map(m=>'<option '+(m.nome===z.x.motorista?'selected':'')+' '+(m.situacao!=='Ativo'?'disabled':'')+'>'+_lgEsc(m.nome)+(m.agregado?' (agregado)':'')+'</option>').join('')+
+        '</select>'+
+        '<input value="'+String(cg).replace(/"/g,'&quot;')+'" placeholder="o que está carregando…" style="flex:1;min-width:160px;border:1px solid '+(cg?'#5b3fa8':'var(--line)')+';border-radius:7px;padding:5px 8px;font-size:12px'+(cg?';color:#5b3fa8;font-weight:600':'')+'" onchange="setCargaViagem(\''+z.ev.id+'\',\''+z.fase+'\','+z.x.i+',this.value)">'+
+        '<button class="mini danger" title="Tirar este caminhão do evento" onclick="lgRemoverViagem(\''+z.ev.id+'\','+z.x.i+',\''+z.fase+'\')">Tirar</button>'+
+      '</div>';
+    }).join('') : '<div style="font-size:12px;color:var(--muted);padding:4px 0">Nenhum caminhão vinculado ainda.</div>';
+    const idSel = 'cv-ev-'+D, idVe = 'cv-ve-'+D, idMo = 'cv-mo-'+D, idCg = 'cv-cg-'+D;
+    const vincForm = evOpts.length ? (
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0 2px;margin-top:4px;border-top:1px dashed var(--line)">'+
+        '<select id="'+idSel+'" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:170px">'+
+          '<option value="">Escolher evento…</option>'+
+          evOpts.map(o=>'<option value="'+o.evId+'|'+o.fase+'">'+_lgEsc(o.label)+'</option>').join('')+
+        '</select>'+
+        '<select id="'+idVe+'" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:150px">'+
+          '<option value="">Escolher caminhão…</option>'+
+          veiculos.filter(v2=>!v2.manut).map(v2=>'<option value="'+v2.id+'">'+_lgEsc(v2.tipo+' '+v2.placa)+'</option>').join('')+
+        '</select>'+
+        selMotoristaHtml(idMo, '')+
+        '<input id="'+idCg+'" placeholder="o que vai carregar (opcional)" style="flex:1;min-width:160px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px">'+
+        '<button class="mini" style="font-weight:700;color:#0f8a4d;border-color:#9fd9b6" onclick="'+
+          'var e=document.getElementById(\''+idSel+'\').value;var v=document.getElementById(\''+idVe+'\').value;var m=document.getElementById(\''+idMo+'\').value;var c=document.getElementById(\''+idCg+'\').value;'+
+          'if(!e||!v){toast(\'Escolha o evento e o caminhão.\');return;}'+
+          'var p=e.split(\'|\');lgAddViagem(p[0],v,p[1],m,c);'+
+        '">🔗 Vincular</button>'+
+      '</div>'
+    ) : '<div style="font-size:12px;color:var(--muted);padding:4px 0">Nenhum evento neste dia.</div>';
+    return '<div style="margin-bottom:14px">'+
+      '<div style="font-weight:800;font-size:12.5px;margin-bottom:4px">'+_lgEsc(rotDia(D).toUpperCase())+' <small style="color:var(--muted);font-weight:500">· '+fmtD(D).slice(0,5)+'</small></div>'+
+      linhasHtml + vincForm +
+    '</div>';
+  }).join('');
+  return '<details class="lgbox" open><summary><h3 style="display:inline">🚚 Caminhões</h3> <small style="color:var(--muted)">— escolha o caminhão e o motorista e vincule ao evento com um clique; registre o que cada um está carregando</small></summary>'+corpo+'</details>';
 }
 /* ---------- janela genérica do painel de logística ---------- */
 function lgModal(titulo, sub, corpo){
