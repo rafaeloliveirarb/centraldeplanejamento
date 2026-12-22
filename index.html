@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 11:55';
+const VERSAO = '22/12 13:40';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9612,13 +9612,6 @@ function renderLogistica(){
   else if(vista === 'lista') corpo = htmlLista();
   else corpo =
     blocoRet + blocoJun + htmlDoca(dias) +
-    '<div class="lgleg" style="margin-top:2px"><span class="lgchip m">🔨 montagem</span><span class="lgchip d">📤 desmontagem</span><span class="lgchip p">🅿 parado</span><span class="lgchip base">🏠 base</span><span>🔗 junto</span><span style="color:#c0392b;font-weight:700">⚠ 2 lugares</span></div>'+
-    '<div class="lgwrap"><table class="lgtab"><thead><tr><th></th>'+dias.map(D=>{ const dt = new Date(D+'T12:00'); const n = new Set(Object.values(dados[dias.indexOf(D)].vs).flat().filter(it=>it.tipo==='viagem').map(it=>it.ev.id)).size;
-        return '<th class="'+(D===HOJE?'hoje':'')+'">'+SEM[dt.getDay()]+' <b>'+D.slice(8)+'/'+D.slice(5,7)+'</b><small>'+(n ? n+' saída(s)' : 'sem saída')+'</small></th>'; }).join('')+'</tr></thead><tbody>'+
-      '<tr class="lgsec"><td colspan="8">🚚 CAMINHÕES</td></tr>'+corpoV+
-      (corpoC ? '<tr class="lgsec"><td colspan="8">🚛 CAVALOS (puxam as carretas)</td></tr>'+corpoC : '')+
-      '<tr class="lgsec"><td colspan="8">🧑‍✈️ MOTORISTAS</td></tr>'+corpoM+
-    '</tbody></table></div>'+
     '';
   box.innerHTML = topo + cockpit + htmlLogisticaDireta() + htmlViagensVivas() + htmlConfirma() + htmlRoteiros() + corpo;
   /* posições novas de 45 em 45 segundos enquanto o painel estiver aberto */
