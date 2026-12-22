@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 15:35';
+const VERSAO = '22/12 15:50';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -10390,6 +10390,23 @@ function lgAddViagem(evId, vid, fase, motorista, carga){
   try{ fechar('ov-ev'); }catch(e){}
   renderLogistica();
 }
+/* vincula um CAVALO ao evento: com carreta (a Central sugere qual) ou sozinho, sem precisar abrir o card */
+function lgVincularCavalo(evId, cid, fase, solo, motorista, carga){
+  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
+  const c = cavaloObj(cid);
+  if(solo){ cavSoloDoEvento(evId, cid, fase); return; }
+  const sug = carretaParaCavalo(ev, fase, cid);
+  if(!sug){ toast('⚠ Nenhuma carreta livre pra esse cavalo puxar agora — vinculando sozinho.'); cavSoloDoEvento(evId, cid, fase); return; }
+  addVeiculo(evId, sug.id, fase);
+  setCavaloEv(evId, fase, sug.id, cid, true);
+  const dz = fase==='desm' && temFrotaDesm(ev);
+  const i = frotaDo(ev, dz?'desm':'mont').length - 1;
+  if(motorista) setMotorista(evId, i, motorista, fase);
+  if(carga) setCargaViagem(evId, fase, i, carga);
+  try{ fechar('ov-ev'); }catch(e){}
+  renderLogistica();
+  toast('🚛 ' + (c?c.placa:'Cavalo') + ' entrou puxando ' + sug.tipo + ' ' + sug.placa + ' — pode trocar a carreta na linha da viagem.');
+}
 /* troca o motorista de uma viagem já vinculada, sem abrir o card do evento */
 function lgSetMotoristaViagem(evId, vaga, nome, fase){
   setMotorista(evId, vaga, nome, fase);
@@ -10434,21 +10451,25 @@ function htmlCaminhoesTab(dias){
         '<button class="mini danger" title="Tirar este caminhão do evento" onclick="lgRemoverViagem(\''+z.ev.id+'\','+z.x.i+',\''+z.fase+'\')">Tirar</button>'+
       '</div>';
     }).join('') : '<div style="font-size:12px;color:var(--muted);padding:4px 0">Nenhum caminhão vinculado ainda.</div>';
-    const idSel = 'cv-ev-'+D, idVe = 'cv-ve-'+D, idMo = 'cv-mo-'+D, idCg = 'cv-cg-'+D;
+    const idSel = 'cv-ev-'+D, idVe = 'cv-ve-'+D, idMo = 'cv-mo-'+D, idCg = 'cv-cg-'+D, idSolo = 'cv-so-'+D;
     const vincForm = evOpts.length ? (
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0 2px;margin-top:4px;border-top:1px dashed var(--line)">'+
         '<input id="'+idSel+'" list="cv-dl-eventos" placeholder="Digite o nome do evento…" autocomplete="off" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:200px">'+
-        '<select id="'+idVe+'" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:150px">'+
+        '<select id="'+idVe+'" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:150px" onchange="document.getElementById(\''+idSolo+'\').style.display=(this.value.indexOf(\'cav:\')===0?\'inline-flex\':\'none\')">'+
           '<option value="">Escolher caminhão…</option>'+
           veiculos.filter(v2=>!v2.manut).map(v2=>'<option value="'+v2.id+'">'+_lgEsc(v2.tipo+' '+v2.placa)+'</option>').join('')+
+          (listaCavalos().length ? '<optgroup label="🚛 Cavalos">'+
+            listaCavalos().filter(c2=>!c2.manut).map(c2=>'<option value="cav:'+c2.id+'">🚛 CAVALO '+_lgEsc(c2.placa)+'</option>').join('')+
+          '</optgroup>' : '')+
         '</select>'+
+        '<label id="'+idSolo+'" style="display:none;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);white-space:nowrap"><input type="checkbox" id="'+idSolo+'-chk" style="margin:0">sem carreta (sozinho)</label>'+
         selMotoristaHtml(idMo, '')+
         '<input id="'+idCg+'" placeholder="o que vai carregar (opcional)" style="flex:1;min-width:160px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px">'+
         '<button class="mini" style="font-weight:700;color:#0f8a4d;border-color:#9fd9b6" onclick="'+
           'var txt=document.getElementById(\''+idSel+'\').value;var v=document.getElementById(\''+idVe+'\').value;var m=document.getElementById(\''+idMo+'\').value;var c=document.getElementById(\''+idCg+'\').value;'+
           'var ach=lgAcharEventoVinculo(txt);'+
           'if(!ach||!v){toast(ach?\'Escolha o caminhão.\':\'Não achei esse evento — digite parte do nome e escolha na lista.\');return;}'+
-          'lgAddViagem(ach.evId,v,ach.fase,m,c);'+
+          'if(v.indexOf(\'cav:\')===0){ lgVincularCavalo(ach.evId,v.slice(4),ach.fase,document.getElementById(\''+idSolo+'-chk\').checked,m,c); } else { lgAddViagem(ach.evId,v,ach.fase,m,c); }'+
         '">🔗 Vincular</button>'+
       '</div>'
     ) : '<div style="font-size:12px;color:var(--muted);padding:4px 0">Nenhum evento cadastrado.</div>';
