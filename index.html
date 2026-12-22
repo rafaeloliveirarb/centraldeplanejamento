@@ -2071,7 +2071,7 @@ function atualizarTelas(){
   const on = id => { const e = document.getElementById(id); return e && e.classList.contains('on'); };
   try{ renderQuadro(); }catch(e){}
   try{ if(on('tv')) renderTV(); }catch(e){}
-  try{ const s = document.getElementById('v-logistica'); if(s && !s.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){}
+  try{ const s = document.getElementById('v-logistica'); if(s && !s.classList.contains('hide') && !LG_DRAG && !lgFormAtivo()) renderLogistica(); }catch(e){}
   try{ const sev = document.getElementById('v-eventos'); const subOk = sev && !sev.classList.contains('hide') && ['v-equipes','v-produtores'].some(k=>{ const s = document.getElementById(k); return s && !s.classList.contains('hide'); }); if(subOk || ['v-veiculos','v-materiais','v-integracoes'].some(k=>{ const s = document.getElementById(k); return s && !s.classList.contains('hide'); })) renderCadastros(); }catch(e){}
   try{ if(evAberto && on('ov-ev')) verEvento(evAberto); }catch(e){}
   try{ if(on('ov-hoje')) abrirHoje(); }catch(e){}
@@ -2119,7 +2119,7 @@ function nuvemEscutar(){
       if(Date.now() - ignorarRealtime < 2500) return;
       if(p.new && String(p.new.chave||'').startsWith('msg:')){ try{ recadoChegou(p.new.dados); }catch(e){} return; }
       if(p.new && String(p.new.chave||'').startsWith('loc:')){ LOCS[p.new.chave.slice(4)] = p.new.dados; try{ renderTV(); }catch(e){} return; }
-      if(p.new && String(p.new.chave||'').startsWith('visto:')){ VISTOS[p.new.chave.slice(6)] = p.new.dados; try{ if(!document.getElementById('v-logistica').classList.contains('hide')) renderLogistica(); }catch(e){} return; }
+      if(p.new && String(p.new.chave||'').startsWith('visto:')){ VISTOS[p.new.chave.slice(6)] = p.new.dados; try{ if(!document.getElementById('v-logistica').classList.contains('hide') && !LG_DRAG && !lgFormAtivo()) renderLogistica(); }catch(e){} return; }
       if((p.new && String(p.new.chave||'').startsWith('anexo:')) || (p.old && String(p.old.chave||'').startsWith('anexo:'))) return;   /* anexos do cronograma: só quem abre o cronograma baixa */
       if((p.new && String(p.new.chave||'').startsWith('foto:')) || (p.old && String(p.old.chave||'').startsWith('foto:'))) return;     /* fotos da carga: só quem abre a galeria baixa */
       if((p.new && String(p.new.chave||'').startsWith('bkp:')) || (p.old && String(p.old.chave||'').startsWith('bkp:'))) return;       /* cofre: cópia diária, ninguém precisa baixar */
@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 16:50';
+const VERSAO = '22/12 17:40';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -3885,7 +3885,7 @@ function marcarNotaHoje(id, k){
   toast('🧾 Nota de ' + (k==='nfM'?'remessa':'retorno') + ' de ' + ev.nome + ' marcada como emitida.', 'Desfazer', ()=>{ ev[k] = false; salvar(); renderQuadro(); renderAlertaHoje(); abrirHoje(); });
 }
 function renderAlertaHoje(){
-  try{ const sl = document.getElementById('v-logistica'); if(sl && !sl.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){}
+  try{ const sl = document.getElementById('v-logistica'); if(sl && !sl.classList.contains('hide') && !LG_DRAG && !lgFormAtivo()) renderLogistica(); }catch(e){}
   if(!lembreteSemana()) lembreteAmanha();
   const sino = document.getElementById('sino-hoje');
   if(!sino) return;
@@ -6987,7 +6987,7 @@ if(typeof window !== 'undefined' && !window.__semClimaAuto && !window.__modoMoto
   setTimeout(()=>{ try{ puxarPipefy(false); }catch(e){} }, 30000);
   setInterval(()=>{ try{ renderAlertaHoje(); }catch(e){} }, 5*60*1000);
   /* viagens ao vivo: o painel de logística se atualiza sozinho de minuto em minuto */
-  setInterval(()=>{ try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){} }, 60000);
+  setInterval(()=>{ try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG && !lgFormAtivo()) renderLogistica(); }catch(e){} }, 60000);
   /* exportação pra Escala de Motoristas: roda sozinha, sem depender de alguém estar com o Painel Logística aberto,
      pra nunca ficar viagem antiga/não aceita presa lá por falta de atualização */
   setTimeout(()=>{ try{ gerarExportLogistica(); }catch(e){} }, 6000);
@@ -9472,6 +9472,12 @@ function checarRetornos(){
     });
   }catch(e){}
 }
+/* não deixa a atualização automática apagar o que a pessoa está digitando/escolhendo
+   no formulário de vincular caminhão (campos cv-ev-, cv-ve-, cv-mo-, cv-cg-, cv-so-) */
+function lgFormAtivo(){
+  const a = document.activeElement;
+  return !!(a && a.id && /^cv-(ev|ve|mo|cg|so)-/.test(a.id));
+}
 /* ---- arrastar: troca caminhão ou motorista daquela viagem ---- */
 let LG_DRAG = null;
 function lgDrag(e, evId, f, D, i, vid){
@@ -9578,7 +9584,7 @@ function renderLogistica(){
   /* posições novas de 45 em 45 segundos enquanto o painel estiver aberto */
   if(Date.now() - LG_LOCS_T > 45000){
     LG_LOCS_T = Date.now();
-    Promise.all([carregarLocs(), carregarProdKm()]).then(()=>{ try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){} gerarExportLogistica(); }).catch(()=>{});
+    Promise.all([carregarLocs(), carregarProdKm()]).then(()=>{ try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG && !lgFormAtivo()) renderLogistica(); }catch(e){} gerarExportLogistica(); }).catch(()=>{});
   }
 }
 
@@ -9988,7 +9994,7 @@ function setCargaViagem(id, fase, i, txt){
   if(Object.keys(m).length) ev.cargaViagem = m; else delete ev.cargaViagem;
   salvar(); renderQuadro();
   try{ const t2 = document.getElementById('tv'); if(t2 && t2.classList.contains('on')) renderTV(); }catch(e){}
-  try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG) renderLogistica(); }catch(e){}
+  try{ const s2 = document.getElementById('v-logistica'); if(s2 && !s2.classList.contains('hide') && !LG_DRAG && !lgFormAtivo()) renderLogistica(); }catch(e){}
 }
 function linhaCargaViagem(ev, fase, i){
   const t = cargaViagem(ev, fase, i);
@@ -10416,6 +10422,12 @@ function lgSetMotoristaViagem(evId, vaga, nome, fase){
   try{ fechar('ov-ev'); }catch(e){}
   renderLogistica();
 }
+/* horário de saída desta viagem, sem abrir o card do evento */
+function lgSetHoraViagem(evId, vaga, val, fase){
+  setHoraViagem(evId, vaga, val, fase);
+  try{ fechar('ov-ev'); }catch(e){}
+  renderLogistica();
+}
 /* tira um caminhão do evento, sem abrir o card do evento */
 function lgRemoverViagem(evId, vaga, fase){
   if(!confirm('Tirar este caminhão do evento?')) return;
@@ -10443,9 +10455,12 @@ function htmlCaminhoesTab(dias){
     const linhasHtml = linhas.length ? linhas.map(z=>{
       const v2 = z.x.v;
       const cg = cargaViagem(z.ev, z.fase, z.x.i);
+      let hs = null; try{ hs = horariosSaida(z.ev, z.fase, D); }catch(e){}
+      const horaProp = z.x.hSai || '';
       return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px">'+
         '<b style="min-width:150px">🚚 '+_lgEsc(v2.tipo+' '+v2.placa)+'</b>'+
         '<span style="flex:1;min-width:170px"><a href="#" onclick="event.preventDefault();verEvento(\''+z.ev.id+'\')" style="color:inherit;font-weight:700">'+(z.fase==='desm'?'📤 ':'🔨 ')+_lgEsc(nomeTV(z.ev.nome))+'</a></span>'+
+        '<label style="display:inline-flex;gap:4px;align-items:center;color:var(--muted)">🕐 <input type="time" value="'+horaProp+'" title="'+(hs && hs.saida && !horaProp ? 'sugestão automática: '+hs.saida : 'horário de saída')+'" style="border:1px solid '+(horaProp?'#a86412':'var(--line)')+';border-radius:7px;padding:5px 6px;font-size:12px'+(horaProp?';color:#a86412;font-weight:700':'')+'" onchange="lgSetHoraViagem(\''+z.ev.id+'\','+z.x.i+',this.value,\''+z.fase+'\')"></label>'+
         '<select style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:140px" onchange="lgSetMotoristaViagem(\''+z.ev.id+'\','+z.x.i+',this.value,\''+z.fase+'\')">'+
           '<option value="">A definir</option>'+
           motoristas.slice().sort((a,b)=>(a.agregado?1:0)-(b.agregado?1:0)).map(m=>'<option '+(m.nome===z.x.motorista?'selected':'')+' '+(m.situacao!=='Ativo'?'disabled':'')+'>'+_lgEsc(m.nome)+(m.agregado?' (agregado)':'')+'</option>').join('')+
