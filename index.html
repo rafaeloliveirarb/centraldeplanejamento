@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '21/12 17:30';
+const VERSAO = '22/12 11:55';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -16324,8 +16324,6 @@ function msgViagemMotorista(ev, fase, x){
   { const fixo = !!(x.hora || (hs && hs.manual));   /* hora digitada pela logística não é sugestão */
     L.push('⏰ *Saída:* ' + (saiDia ? rotDia(saiDia) : '') + (hs && hs.vespera && !x.dia ? ' (véspera)' : ''));
     if(saiHora) L.push((fixo ? '🕐 *Horário:* ' : '🕐 *Horário sugerido:* ') + saiHora); }
-  { const noLocal = (hs && hs.inicio) || String(fase==='desm' ? ev.desm : ev.mont || '').slice(11,16);
-    if(noLocal) L.push('🏁 *Horário no local:* ' + noLocal); }
   { const cg = cargaViagem(ev, fase, x.i); if(cg) L.push((fase==='desm' ? '📦 *Traz de volta:* ' : '📦 *Leva:* ') + cg); }
   L.push('');
   const dest = destinoTexto(ev); if(dest) L.push('📍 ' + dest);
