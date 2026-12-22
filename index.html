@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 17:40';
+const VERSAO = '22/12 18:05';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -10159,6 +10159,51 @@ function rmParadaAvulsa(pid){
   try{ if(evAberto && document.getElementById('ov-ev').classList.contains('on')) verEvento(evAberto); }catch(e){}
   toast('🧭 Parada "' + p.titulo + '" excluída.', 'Desfazer', ()=>{ (CONFIG.paradas = CONFIG.paradas || []).push(p); salvar(); renderLogistica(); });
 }
+/* ===== 📦 recolhimento em vários locais: um caminhão, vários destinos no mesmo dia, sem evento —
+   cada linha da lista vira uma "parada avulsa" própria; juntas elas formam o roteiro do caminhão ===== */
+function abrirRecolhimento(D){
+  const inp = 'border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;font-size:13px';
+  const corpo =
+    '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
+      '<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Caminhão</label>'+
+        '<select id="rc-v" style="'+inp+';min-width:190px">'+
+          '<optgroup label="Caminhões">'+veiculos.filter(v=>!v.manut).map(v=>'<option value="'+v.id+'">'+_lgEsc(v.tipo+' '+v.placa)+(v.agregado?' · agregado':'')+'</option>').join('')+'</optgroup>'+
+          (listaCavalos().length ? '<optgroup label="Cavalos (viajando sozinhos)">'+listaCavalos().filter(c=>!c.manut).map(c=>'<option value="cav:'+c.id+'">🚛 '+_lgEsc(c.placa)+' · cavalo sozinho</option>').join('')+'</optgroup>' : '')+
+        '</select></div>'+
+      '<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Dia</label><input type="date" id="rc-d" value="'+(D||HOJE)+'" style="'+inp+'"></div>'+
+      '<div><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Motorista (opcional)</label>'+
+        '<select id="rc-mot" style="'+inp+';min-width:150px"><option value="">— sem motorista —</option>'+
+          motoristas.map(m=>'<option>'+_lgEsc(m.nome)+'</option>').join('')+'</select></div>'+
+    '</div>'+
+    '<div style="margin-top:12px"><label style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Locais — um por linha (pode começar com a hora, ex.: <code>08:00 Casa das Lonas, Av Brasil 1200</code>)</label>'+
+      '<textarea id="rc-locais" rows="6" placeholder="08:00 Fornecedor A, Rua X 123&#10;09:30 Fornecedor B, Av Y 456&#10;Depósito Z — sem hora definida" style="width:100%;'+inp+';font-family:inherit"></textarea></div>'+
+    '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">'+
+      '<button class="mini" style="font-weight:800;background:#1c4fa0;border-color:#1c4fa0;color:#fff;padding:10px 18px" onclick="salvarRecolhimento()">➕ Criar paradas</button>'+
+      '<button class="mini" onclick="fechar(\'ov-lg\')">Cancelar</button></div>'+
+    '<div style="font-size:11.5px;color:var(--muted);margin-top:8px">Cada linha vira uma parada do caminhão naquele dia — sem precisar de card de evento. Elas entram no roteiro do caminhão (seção 🧭 Roteiro dos caminhões), na TV e no link que vai pro motorista.</div>';
+  lgModal('📦 Recolhimento em vários locais', 'um caminhão, vários destinos no mesmo dia — sem evento', corpo);
+}
+function salvarRecolhimento(){
+  const v = String((document.getElementById('rc-v')||{}).value||'').trim();
+  const D = String((document.getElementById('rc-d')||{}).value||'').trim() || HOJE;
+  const mot = String((document.getElementById('rc-mot')||{}).value||'').trim() || null;
+  const txt = String((document.getElementById('rc-locais')||{}).value||'');
+  if(!v) return toast('Escolha o caminhão.');
+  const linhas = txt.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!linhas.length) return toast('Digite ao menos um local.');
+  CONFIG.paradas = (CONFIG.paradas || []).filter(p=>p && p.dia >= somaDiaISO(HOJE, -30));   /* limpa as muito antigas */
+  const t0 = Date.now();
+  linhas.forEach((ln, idx)=>{
+    const m = /^(\d{1,2}:\d{2})\s*[-–:]?\s*(.*)$/.exec(ln);
+    const hora = m ? m[1] : null;
+    const resto = (m ? m[2] : ln).trim() || ('Recolhimento ' + (idx+1));
+    CONFIG.paradas.push({id:'pa'+t0+'_'+idx, v, dia: D, hora, motorista: mot, titulo: resto.slice(0,90), local: resto.slice(0,140), obs: null, ev: null, evFase: null, fica: null});
+  });
+  salvar(); fechar('ov-lg'); renderLogistica();
+  try{ const t2 = document.getElementById('tv'); if(t2 && t2.classList.contains('on')) renderTV(); }catch(e){}
+  const vv = veicParada(v);
+  toast('📦 ' + linhas.length + ' parada(s) criada(s) para ' + (vv ? (vv.cavalo?'🚛 ':'')+vv.tipo+' '+vv.placa : 'o caminhão') + ' em ' + fmtD(D).slice(0,5) + '.');
+}
 /* ===== 📲 mandar a logística da parada pro motorista ===== */
 function msgParadaMotorista(p){
   const L = [];
@@ -10492,7 +10537,9 @@ function htmlCaminhoesTab(dias){
       '</div>'
     ) : '<div style="font-size:12px;color:var(--muted);padding:4px 0">Nenhum evento cadastrado.</div>';
     return '<div style="margin-bottom:14px">'+
-      '<div style="font-weight:800;font-size:12.5px;margin-bottom:4px">'+_lgEsc(rotDia(D).toUpperCase())+' <small style="color:var(--muted);font-weight:500">· '+fmtD(D).slice(0,5)+'</small></div>'+
+      '<div style="font-weight:800;font-size:12.5px;margin-bottom:4px;display:flex;align-items:center;gap:8px">'+_lgEsc(rotDia(D).toUpperCase())+' <small style="color:var(--muted);font-weight:500">· '+fmtD(D).slice(0,5)+'</small>'+
+        '<button class="mini" style="font-weight:700;color:#5b3fa8;border-color:#cdbcf2" title="Um caminhão passando em vários lugares no mesmo dia, sem evento" onclick="abrirRecolhimento(\''+D+'\')">📦 Recolhimento em vários locais</button>'+
+      '</div>'+
       linhasHtml + vincForm +
     '</div>';
   }).join('');
