@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 15:05';
+const VERSAO = '22/12 15:35';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9565,53 +9565,16 @@ function renderLogistica(){
   const box = document.getElementById('lg-box'); if(!box) return;
   const sec = document.getElementById('v-logistica'); if(sec && sec.classList.contains('hide')) return;
   const dias = Array.from({length:7}, (_,i)=>somaDiaISO(logIni(), i));
-  const dados = dias.map(D=>logItensDia(D));
-  const SEM = ['dom','seg','ter','qua','qui','sex','sáb'];
-  const vsOrd = veiculos.slice().sort((a,b)=>(!!a.agregado - !!b.agregado) || String(a.tipo).localeCompare(String(b.tipo)) || String(a.placa).localeCompare(String(b.placa)));
-  const mos = motoristas.filter(m=>m.situacao !== 'Indisponível');
-  let confV = 0, confM = 0;
-  const linhaV = v => '<tr id="lgrow-v-'+lgIdSan(v.id)+'"'+(LG_FOCO && LG_FOCO.tipo==='v' && LG_FOCO.chave===v.id ? ' style="outline:3px solid #f0851e"' : '')+'><th class="lgrow"><b>'+_lgEsc(v.tipo)+' '+_lgEsc(v.placa)+'</b><small>'+(v.agregado ? 'agregado · '+_lgEsc(v.motoristaFixo||'') : 'próprio')+(v.manut?' · 🔧 manutenção':'')+' · '+num(v.vol)+' m³</small></th>'+
-    dias.map((D,j)=>{ const L = dados[j].vs[v.id] || []; const c = lgConflito(L); if(c) confV++;
-      return '<td class="lgcel'+(c?' conf':'')+(v.manut?' manut':'')+(D===HOJE?' hoje':'')+'" ondragover="event.preventDefault()" ondrop="lgDrop(event,\'v\',\''+v.id+'\',\''+D+'\')">'+
-        (L.length ? L.map(it=>lgChip(it,'v',v.id)).join('') : '<span class="lglivre">'+(v.manut?'🔧':'livre')+'</span>')+(c?'<button class="lgres" onclick="lgResolver(\'v\',\''+v.id+'\',\''+D+'\')">⚠ 2 lugares · resolver</button>':'')+'</td>'; }).join('')+'</tr>';
-  const linhaM = m => '<tr id="lgrow-m-'+lgIdSan(m.nome)+'"'+(LG_FOCO && LG_FOCO.tipo==='m' && LG_FOCO.chave===m.nome ? ' style="outline:3px solid #f0851e"' : '')+'><th class="lgrow"><b>🧑‍✈️ '+_lgEsc(m.nome)+'</b><small>'+(m.agregado?'agregado':'da casa')+(m.carreta?' · carreta':'')+'</small></th>'+
-    dias.map((D,j)=>{ const L = dados[j].ms[m.nome] || []; const c = lgConflito(L); if(c) confM++;
-      return '<td class="lgcel'+(c?' conf':'')+(D===HOJE?' hoje':'')+'" ondragover="event.preventDefault()" ondrop="lgDrop(event,\'m\',\''+_lgEsc(m.nome).replace(/'/g,"\\'")+'\',\''+D+'\')">'+
-        (L.length ? L.map(it=>lgChip(it,'m',m.nome)).join('') : '<span class="lglivre">livre</span>')+(c?'<button class="lgres" onclick="lgResolver(\'m\',\''+_lgEsc(m.nome).replace(/'/g,"\\'")+'\',\''+D+'\')">⚠ 2 lugares · resolver</button>':'')+'</td>'; }).join('')+'</tr>';
-  const linhaC = c => '<tr id="lgrow-c-'+lgIdSan(c.id)+'"'+(LG_FOCO && LG_FOCO.tipo==='c' && LG_FOCO.chave===c.id ? ' style="outline:3px solid #f0851e"' : '')+'><th class="lgrow"><b>🚛 '+_lgEsc(c.placa)+'</b><small>cavalo'+(c.manut?' · 🔧 manutenção':'')+(function(){ const v = veiculos.find(x=>x.cavaloPadrao===c.id); return v ? ' · engatado na '+_lgEsc(v.placa) : ' · solto'; })()+'</small></th>'+
-    dias.map((D,j)=>{ const L = (dados[j].cs||{})[c.id] || []; const c2 = lgConflito(L);
-      return '<td class="lgcel'+(c2?' conf':'')+(c.manut?' manut':'')+(D===HOJE?' hoje':'')+'" ondragover="event.preventDefault()" ondrop="lgDrop(event,\'c\',\''+c.id+'\',\''+D+'\')">'+
-        (L.length ? L.map(it=>lgChip(it,'c',c.id)).join('') : '<span class="lglivre">'+(c.manut?'🔧':'livre')+'</span>')+(c2?'<div style="font-size:10.5px;color:#a86412;font-weight:800;margin-top:2px">⚠ 2 saídas · confira horário</div>':'')+'</td>'; }).join('')+'</tr>';
-  const corpoV = vsOrd.map(linhaV).join(''), corpoM = mos.map(linhaM).join(''), corpoC = listaCavalos().map(linhaC).join('');
-  /* fretes do período */
-  const fretes = [];
-  dias.forEach(D=>eventos.forEach(e=>{ if(e.esp || !(e.fretes||[]).length) return; if(diasEntre(e.mont, fimMont(e)).includes(D) || (e.desm && diasEntre(e.desm, fimDesm(e)).includes(D))) fretes.push({D, e}); }));
-  /* viagens que dá pra juntar */
-  const jun = []; dias.forEach(D=>{ try{ sugestoesJuntar(D).forEach(s=>jun.push(s)); }catch(e){} });
-  const blocoJun = jun.length ? '<details class="lgbox"><summary><h3 style="display:inline">💡 Dá pra juntar na mesma viagem</h3> <b style="color:#0f6b3c">· '+jun.length+'</b></summary>'+jun.map(s=>{ const ec = economiaJunto(s);
-      return '<div class="lgjun"><b>'+rotDia(s.D)+'</b> · '+(s.fase==='desm'?'📤 desmontagem':'🔨 montagem')+': <b>'+[...s.nomesA, ...s.nomesB].map(_lgEsc).join('</b> + <b>')+'</b> ficam a ≈'+s.km+' km e a carga ('+num(s.vol)+' m³) cabe no <b>'+_lgEsc(s.v.tipo+' '+s.v.placa)+'</b>.'+
-        '<span class="lgeco">economia ≈ '+ec.km+' km · '+ec.litros+' L de diesel · R$ '+num(ec.reais)+(s.livre ? ' · libera o '+_lgEsc(s.livre.tipo+' '+s.livre.placa) : '')+'</span>'+
-        ' <button class="mini" onclick="lgJuntar(\''+s.D+'\',\''+s.idsA.join('+')+'\',\''+s.idsB.join('+')+'\',\''+s.fase+'\')">🔗 Juntar</button></div>'; }).join('')+'</details>' : '';
-  const cockpit = lgCockpitHtml(dias, dados, confV + confM);
-  const vista = lgVista();
   const topo =
-    '<div class="lgtop"><div><h2 style="margin:0">🚚 Painel de logística</h2><small style="color:var(--muted)">arraste uma viagem para outro caminhão, motorista ou dia · clique para abrir o evento</small></div>'+
+    '<div class="lgtop"><div><h2 style="margin:0">🚚 Painel de logística</h2><small style="color:var(--muted)">clique no evento para abrir o card</small></div>'+
       '<div style="position:relative;flex:1;min-width:170px;max-width:330px"><input id="lg-busca" placeholder="🔍 evento, placa ou motorista" oninput="lgBusca(this.value)" autocomplete="off" style="width:100%;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px"><div id="lg-busca-res" style="display:none;position:absolute;top:39px;left:0;right:0;z-index:60;border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 10px 26px rgba(20,30,60,.18)"></div></div>'+
       '<button class="pill" style="background:#0f8a4d;color:#fff;border-color:#0f8a4d" onclick="abrirZapMotoristas(somaDiaISO(HOJE,1))">📲 WhatsApp: motoristas e equipes</button>'+
       '<button class="pill" style="background:#a86412;color:#fff;border-color:#a86412" title="A programação de amanhã inteira numa mensagem só, pronta para o grupo" onclick="abrirResumoDia(1)">📣 Resumo de amanhã</button>'+
       pillPendencias()+
       (LG_UNDO.length ? '<button class="pill" title="'+_lgEsc(LG_UNDO[LG_UNDO.length-1].rotulo)+' (Ctrl+Z)" onclick="lgDesfazer()">↩ Desfazer ('+LG_UNDO.length+')</button>' : '')+
-      ((vista==='semana'||vista==='caminhoes') ? '<button class="pill" onclick="logMover(-7)">‹ semana</button><button class="pill" onclick="logMover(-1)">‹</button><button class="pill" onclick="logMover(0)">Hoje</button><button class="pill" onclick="logMover(1)">›</button><button class="pill" onclick="logMover(7)">semana ›</button>' : '')+
-    '</div>'+
-    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+[['semana','📅 Semana'],['horas','🕐 Horas do dia'],['lista','📱 Lista'],['caminhoes','🚚 Caminhões']].map(x=>'<button class="pill'+(vista===x[0]?' on':'')+'" style="'+(vista===x[0]?'background:#1c4fa0;color:#fff;border-color:#1c4fa0':'')+'" onclick="LG_VISTA=\''+x[0]+'\';renderLogistica()">'+x[1]+'</button>').join('')+'</div>';
-  let corpo;
-  if(vista === 'horas') corpo = htmlHoras();
-  else if(vista === 'lista') corpo = htmlLista();
-  else if(vista === 'caminhoes') corpo = htmlCaminhoesTab(dias);
-  else corpo =
-    blocoJun + htmlDoca(dias) +
-    '';
-  box.innerHTML = topo + cockpit + htmlLogisticaDireta() + htmlViagensVivas() + htmlRoteiros() + corpo;
+      '<button class="pill" onclick="logMover(-7)">‹ semana</button><button class="pill" onclick="logMover(-1)">‹</button><button class="pill" onclick="logMover(0)">Hoje</button><button class="pill" onclick="logMover(1)">›</button><button class="pill" onclick="logMover(7)">semana ›</button>'+
+    '</div>';
+  box.innerHTML = topo + htmlCaminhoesTab(dias);
   /* posições novas de 45 em 45 segundos enquanto o painel estiver aberto */
   if(Date.now() - LG_LOCS_T > 45000){
     LG_LOCS_T = Date.now();
@@ -10393,16 +10356,27 @@ function htmlRoteiros(){
 }
 /* ===== 🚚 aba CAMINHÕES do Painel: escolher caminhão + motorista e vincular ao evento com um clique,
    e marcar o que cada caminhão está carregando — sem precisar abrir o card do evento ===== */
-function eventosDoDiaParaVinculo(D){
+/* TODOS os eventos ativos (não só os do dia), montagem e desmontagem como opções separadas —
+   assim dá pra vincular um caminhão a qualquer evento, de qualquer dia */
+function eventosParaVinculo(){
   const out = []; const vistos = new Set();
-  try{
-    (opsDoDia(D).ops||[]).forEach(o=>{
-      if(o.fora || o.ev.manutPai || o.ev.esp) return;
-      const k = o.ev.id + '|' + (o.fase||'mont'); if(vistos.has(k)) return; vistos.add(k);
-      out.push({evId:o.ev.id, fase:o.fase||'mont', label:(o.fase==='desm'?'📤 ':'🔨 ')+nomeTV(o.ev.nome)});
-    });
-  }catch(e){}
+  eventos.forEach(ev=>{
+    if(ev.esp || ev.manutPai || !ev.mont || evEncerrado(ev)) return;
+    const add = fase => { const k = ev.id+'|'+fase; if(vistos.has(k)) return; vistos.add(k);
+      out.push({evId:ev.id, fase, label:(fase==='desm'?'📤 ':'🔨 ')+nomeTV(ev.nome)}); };
+    add('mont');
+    if(ev.desm) add('desm');
+  });
+  out.sort((a,b)=>a.label.localeCompare(b.label, 'pt-BR'));
   return out;
+}
+/* acha o evento (e a fase) digitado no campo — aceita o texto exato ou uma busca parcial */
+function lgAcharEventoVinculo(texto){
+  const opts = eventosParaVinculo();
+  const t = String(texto||'').trim(); if(!t) return null;
+  let o = opts.find(o2=>o2.label === t);
+  if(!o) o = opts.find(o2=>semAcentoSimples(o2.label).includes(semAcentoSimples(t)));
+  return o || null;
 }
 /* liga um caminhão a um evento (nova viagem) sem abrir o card do evento */
 function lgAddViagem(evId, vid, fase, motorista, carga){
@@ -10434,6 +10408,8 @@ function htmlCaminhoesTab(dias){
     '<option value="">A definir</option>'+
     motoristas.slice().sort((a,b)=>(a.agregado?1:0)-(b.agregado?1:0)).map(m=>'<option '+(m.nome===atual?'selected':'')+' '+(m.situacao!=='Ativo'?'disabled':'')+'>'+_lgEsc(m.nome)+(m.agregado?' (agregado)':'')+'</option>').join('')+
     '</select>';
+  const evOpts = eventosParaVinculo();
+  const datalist = '<datalist id="cv-dl-eventos">'+evOpts.map(o=>'<option value="'+_lgEsc(o.label)+'">').join('')+'</datalist>';
   const corpo = dias.map(D=>{
     let ops = []; try{ ops = (opsDoDia(D)||{}).ops||[]; }catch(e){}
     const linhas = [];
@@ -10444,7 +10420,6 @@ function htmlCaminhoesTab(dias){
         linhas.push({ev:o.ev, fase:x.fase||o.fase, x});
       });
     });
-    const evOpts = eventosDoDiaParaVinculo(D);
     const linhasHtml = linhas.length ? linhas.map(z=>{
       const v2 = z.x.v;
       const cg = cargaViagem(z.ev, z.fase, z.x.i);
@@ -10462,10 +10437,7 @@ function htmlCaminhoesTab(dias){
     const idSel = 'cv-ev-'+D, idVe = 'cv-ve-'+D, idMo = 'cv-mo-'+D, idCg = 'cv-cg-'+D;
     const vincForm = evOpts.length ? (
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0 2px;margin-top:4px;border-top:1px dashed var(--line)">'+
-        '<select id="'+idSel+'" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:170px">'+
-          '<option value="">Escolher evento…</option>'+
-          evOpts.map(o=>'<option value="'+o.evId+'|'+o.fase+'">'+_lgEsc(o.label)+'</option>').join('')+
-        '</select>'+
+        '<input id="'+idSel+'" list="cv-dl-eventos" placeholder="Digite o nome do evento…" autocomplete="off" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:200px">'+
         '<select id="'+idVe+'" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;min-width:150px">'+
           '<option value="">Escolher caminhão…</option>'+
           veiculos.filter(v2=>!v2.manut).map(v2=>'<option value="'+v2.id+'">'+_lgEsc(v2.tipo+' '+v2.placa)+'</option>').join('')+
@@ -10473,18 +10445,19 @@ function htmlCaminhoesTab(dias){
         selMotoristaHtml(idMo, '')+
         '<input id="'+idCg+'" placeholder="o que vai carregar (opcional)" style="flex:1;min-width:160px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px">'+
         '<button class="mini" style="font-weight:700;color:#0f8a4d;border-color:#9fd9b6" onclick="'+
-          'var e=document.getElementById(\''+idSel+'\').value;var v=document.getElementById(\''+idVe+'\').value;var m=document.getElementById(\''+idMo+'\').value;var c=document.getElementById(\''+idCg+'\').value;'+
-          'if(!e||!v){toast(\'Escolha o evento e o caminhão.\');return;}'+
-          'var p=e.split(\'|\');lgAddViagem(p[0],v,p[1],m,c);'+
+          'var txt=document.getElementById(\''+idSel+'\').value;var v=document.getElementById(\''+idVe+'\').value;var m=document.getElementById(\''+idMo+'\').value;var c=document.getElementById(\''+idCg+'\').value;'+
+          'var ach=lgAcharEventoVinculo(txt);'+
+          'if(!ach||!v){toast(ach?\'Escolha o caminhão.\':\'Não achei esse evento — digite parte do nome e escolha na lista.\');return;}'+
+          'lgAddViagem(ach.evId,v,ach.fase,m,c);'+
         '">🔗 Vincular</button>'+
       '</div>'
-    ) : '<div style="font-size:12px;color:var(--muted);padding:4px 0">Nenhum evento neste dia.</div>';
+    ) : '<div style="font-size:12px;color:var(--muted);padding:4px 0">Nenhum evento cadastrado.</div>';
     return '<div style="margin-bottom:14px">'+
       '<div style="font-weight:800;font-size:12.5px;margin-bottom:4px">'+_lgEsc(rotDia(D).toUpperCase())+' <small style="color:var(--muted);font-weight:500">· '+fmtD(D).slice(0,5)+'</small></div>'+
       linhasHtml + vincForm +
     '</div>';
   }).join('');
-  return '<details class="lgbox" open><summary><h3 style="display:inline">🚚 Caminhões</h3> <small style="color:var(--muted)">— escolha o caminhão e o motorista e vincule ao evento com um clique; registre o que cada um está carregando</small></summary>'+corpo+'</details>';
+  return '<details class="lgbox" open><summary><h3 style="display:inline">🚚 Caminhões</h3> <small style="color:var(--muted)">— escolha o caminhão e o motorista e vincule a qualquer evento com um clique (digite o nome pra achar); registre o que cada um está carregando</small></summary>'+datalist+corpo+'</details>';
 }
 /* ---------- janela genérica do painel de logística ---------- */
 function lgModal(titulo, sub, corpo){
