@@ -2152,7 +2152,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 15:50';
+const VERSAO = '22/12 16:05';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -9574,7 +9574,7 @@ function renderLogistica(){
       (LG_UNDO.length ? '<button class="pill" title="'+_lgEsc(LG_UNDO[LG_UNDO.length-1].rotulo)+' (Ctrl+Z)" onclick="lgDesfazer()">↩ Desfazer ('+LG_UNDO.length+')</button>' : '')+
       '<button class="pill" onclick="logMover(-7)">‹ semana</button><button class="pill" onclick="logMover(-1)">‹</button><button class="pill" onclick="logMover(0)">Hoje</button><button class="pill" onclick="logMover(1)">›</button><button class="pill" onclick="logMover(7)">semana ›</button>'+
     '</div>';
-  box.innerHTML = topo + htmlCaminhoesTab(dias);
+  box.innerHTML = topo + htmlCaminhoesTab(dias) + htmlRoteiros() + htmlViagensVivas() + htmlDoca(dias);
   /* posições novas de 45 em 45 segundos enquanto o painel estiver aberto */
   if(Date.now() - LG_LOCS_T > 45000){
     LG_LOCS_T = Date.now();
