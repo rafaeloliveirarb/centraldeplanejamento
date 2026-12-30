@@ -2169,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 11:20';
+const VERSAO = '30/12 11:35';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -13339,9 +13339,15 @@ function abrirPatioCadastro(){
       '</select>'+
       '<button class="mini" style="font-weight:700" onclick="patioCadAdicionar()">+ Adicionar</button>'+
     '</div>'+
-    '<div style="margin-bottom:10px">'+
+    '<div style="margin-bottom:8px">'+
       '<button class="mini" id="pt-cad-puxar" style="width:100%" onclick="patioCadPuxarDaConferencia()">🔄 Puxar todos os colaboradores da Central de Conferência</button>'+
       '<div style="font-size:11.5px;color:var(--muted);margin-top:4px">Busca na Central de Conferência todo mundo que já foi escalado no pátio e adiciona aqui quem ainda não está na lista (sem duplicar).</div>'+
+    '</div>'+
+    '<div style="margin-bottom:10px">'+
+      '<label class="mini" style="width:100%;display:block;text-align:center;cursor:pointer">📄 Importar planilha de colaboradores (.xlsx)'+
+        '<input type="file" accept=".xlsx" id="pt-cad-arquivo" style="display:none" onchange="patioCadImportarPlanilha(this)">'+
+      '</label>'+
+      '<div style="font-size:11.5px;color:var(--muted);margin-top:4px">Lê uma planilha com colunas NOME / FUNÇÃO / SETOR e traz quem for do pátio (atualiza quem já existe e adiciona quem for novo).</div>'+
     '</div>'+
     '<div id="pt-cad-lista"></div>';
   lgModal('👷 Cadastro do pessoal do pátio', 'Lista própria desta Central — usada para escalar nos eventos', corpo);
@@ -13369,6 +13375,43 @@ async function _acharTabelaPessoasPatio(idsUsados){
     }catch(e){ /* tabela não existe ou sem permissão — tenta a próxima */ }
   }
   return null;
+}
+const _semAcento = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+/* planilha mestra de colaboradores (NOME / FUNÇÃO / SETOR-EQUIPE / OBSERVAÇÃO) — filtra só quem é
+   do pátio/galpão e atualiza o cadastro desta Central: quem já existe (por nome) tem a função
+   atualizada; quem é novo entra na lista; ninguém é removido automaticamente (evita apagar gente
+   escalada avulso que ainda não está na planilha). */
+async function patioCadImportarPlanilha(input){
+  const file = input.files && input.files[0]; if(!file) return;
+  try{
+    const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+    const aba = wb.Sheets[wb.SheetNames[0]];
+    const linhas = XLSX.utils.sheet_to_json(aba, {header:1, raw:true, defval:''});
+    const iCab = linhas.findIndex(l=>_semAcento(l[0])==='nome');
+    if(iCab < 0){ toast('Não encontrei a coluna "NOME" nessa planilha.'); input.value=''; return; }
+    const iFuncao = linhas[iCab].findIndex(c=>_semAcento(c)==='funcao');
+    const iSetor = linhas[iCab].findIndex(c=>_semAcento(c).includes('setor'));
+    let add = 0, atualiza = 0, total = 0;
+    linhas.slice(iCab+1).forEach(l=>{
+      const nome = String(l[0]||'').trim(); if(!nome) return;
+      const setor = iSetor>=0 ? _semAcento(l[iSetor]) : '';
+      if(iSetor>=0 && !(setor.includes('patio') || setor.includes('galpao'))) return;   /* só pátio/galpão — o resto (lonas, motoristas, montadores) tem cadastro próprio */
+      total++;
+      let funcao = iFuncao>=0 ? String(l[iFuncao]||'').trim() : '';
+      funcao = funcao.replace(/^Encarregada$/i,'Encarregado').replace(/^Encarregado\b.*/i,'Encarregado') || 'Ajudante';
+      if(!['Encarregado','Conferente','Empilhador'].includes(funcao)) funcao = 'Ajudante';
+      const existente = (CONFIG.patioPessoal||[]).find(p=>p.nome.toLowerCase()===nome.toLowerCase());
+      if(existente){ if(existente.funcao !== funcao){ existente.funcao = funcao; atualiza++; } }
+      else { CONFIG.patioPessoal.push({id:'pt'+Date.now()+Math.random().toString(36).slice(2,6), nome, funcao}); add++; }
+    });
+    if(add || atualiza) salvar();
+    renderPatioCadLista(); renderCentralOps();
+    toast(total ? ('Planilha lida: '+total+' do pátio — '+add+' novo(s), '+atualiza+' com função atualizada.') : 'Não encontrei ninguém do pátio/galpão nessa planilha (confira a coluna SETOR).');
+  }catch(e){
+    toast('Não consegui ler essa planilha. Confira se é um .xlsx válido.');
+  }finally{
+    input.value = '';
+  }
 }
 async function patioCadPuxarDaConferencia(){
   const btn = document.getElementById('pt-cad-puxar');
