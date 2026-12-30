@@ -2169,9 +2169,10 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 10:35';
+const VERSAO = '30/12 10:45';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
+const EQUIPE_NENHUMA = 'Sem equipe';
 const SEM_PRODUTOR = 'Sem produtor';
 const membrosDe = nome => ((equipes.find(e=>e.nome===nome)||{}).membros) || [];
 /* montadores da operação: os da equipe, a não ser que o gestor tenha feito troca no evento */
@@ -13009,14 +13010,15 @@ function selEquipe(ev, cls, estilo){
       : '<option value="" selected>IA: '+(sug||'a definir')+'</option>'))+
     nomes.map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'" '+(n===eq?'selected':'')+'>🏠 '+n+'</option>').join('')+
     '<option value="'+EQUIPE_TERC+'" '+(eq===EQUIPE_TERC?'selected':'')+'>🤝 '+(ev.tercEmpresa ? String(ev.tercEmpresa).replace(/</g,'&lt;') : 'Terceirizada')+'</option>'+
+    '<option value="'+EQUIPE_NENHUMA+'" '+(eq===EQUIPE_NENHUMA?'selected':'')+'>🚫 Sem equipe</option>'+
     (eq ? '<option value="">↺ A definir (tirar a escolha)</option>' : '')+'</select>';
 }
 function quickEquipe(id, v){
   const ev = eventos.find(e=>e.id===id); if(!ev) return;
   ev.equipe = v || null; ev.montOp = null;
-  if(v){ try{ aprender('equipe', ev, v, 2); }catch(e){} if(v !== EQUIPE_TERC) try{ enviarParaEscala(id, true); }catch(e){} }
+  if(v && v !== EQUIPE_NENHUMA){ try{ aprender('equipe', ev, v, 2); }catch(e){} if(v !== EQUIPE_TERC) try{ enviarParaEscala(id, true); }catch(e){} }
   salvar(); renderQuadro();
-  toast(v ? 'Equipe de ' + ev.nome + ': ' + (v===EQUIPE_TERC ? 'terceirizada' : v) + '.' : ev.nome + ' voltou para a sugestão da IA.');
+  toast(v ? 'Equipe de ' + ev.nome + ': ' + (v===EQUIPE_TERC ? 'terceirizada' : (v===EQUIPE_NENHUMA ? 'sem equipe' : v)) + '.' : ev.nome + ' voltou para a sugestão da IA.');
 }
 function selCaminhao(ev, cls, estilo, soManual){
   const fr = (soManual ? (ev.veiculos || []) : (frotaDo(ev) || [])), atual = fr[0] || '';
@@ -13110,6 +13112,7 @@ function opsLinhaEvento(ev){
         opChip(ev)+
         (eqAD ? '<span class="fase" style="background:#b0483c" title="Nenhuma equipe de montadores escolhida">🏗 FALTA EQUIPE'+(diasMont!=null?(diasMont>=0?' · '+diasMont+' dia'+(diasMont===1?'':'s'):' · ATRASADA'):'')+'</span>' : '')+
         (!eqAD && ev.equipe===EQUIPE_TERC ? '<span class="fase" style="background:#2f7fe0" title="Montagem por equipe terceirizada">🤝 TERCEIRIZADA'+(ev.tercEmpresa?' · '+_lgEsc(ev.tercEmpresa):'')+'</span>' : '')+
+        (!eqAD && ev.equipe===EQUIPE_NENHUMA ? '<span class="fase" style="background:#5a6572" title="Este evento foi marcado como sem equipe de montadores">🚫 SEM EQUIPE</span>' : '')+
         (pend ? '<span class="fase" style="background:#b47f08" title="Itens do checklist ainda pendentes">📦 '+pend+' EM ABERTO</span>' : '')+
         ((eqs || ambs) ? '<span class="fase" style="background:#5b3fa8" title="Frentes de trabalho deste evento">👷 '+eqs+' equipe'+(eqs===1?'':'s')+' · 🧩 '+ambs+' ambiente'+(ambs===1?'':'s')+'</span>' : '')+
         (ev.montOp ? '<span class="fase" style="background:#1c4fa0" title="Montadores específicos escalados: '+_lgEsc(montadoresBase(ev, ev.equipe||plano(ev).equipe).join(', '))+'">👤 TIME COM TROCA — '+montadoresBase(ev, ev.equipe||plano(ev).equipe).length+' pessoa(s)</span>' : '')+
