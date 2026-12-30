@@ -345,6 +345,14 @@ select.cad{max-width:200px}
 @media (max-width:760px){ .opgrid{grid-template-columns:1fr} }
 .ate{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11.5px;color:var(--muted);font-weight:600}
 .ate .dtin{font-weight:500}
+.oprow{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:10px;background:#fff}
+.opinfo{flex:1 1 280px;min-width:240px}
+.opinfo b.opnome{cursor:pointer;display:block;margin-bottom:6px;font-size:14.5px}
+.opinfo b.opnome:hover{text-decoration:underline}
+.opchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.opctrls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative}
+.opctrls select.mini{padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;background:#fff}
+.ops-pop{position:absolute;top:36px;left:0;z-index:60;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 8px 22px rgba(0,0,0,.14);min-width:230px;max-height:320px;overflow:auto}
 /* ---------- calendário de escala ---------- */
 .calbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .calmodes{display:flex;gap:6px;background:#eef1f6;border-radius:10px;padding:4px}
@@ -556,6 +564,7 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{border-color:#9f
 #tv .tv-st{float:right;font-size:15px;font-weight:800;border-radius:7px;padding:4px 10px;background:#26356e;letter-spacing:.5px}
 #tv .tv-st.agora{background:#f0851e;color:#1b1b1b}
 #tv .tv-alerta{font-size:17px;color:#ffc9c2;margin-top:6px}
+#tv .tv-obs{font-size:17px;color:#ffe9b0;margin-top:6px;font-weight:700;background:#4a3a12;border-radius:8px;padding:4px 10px}
 #tv .tv-vazio{font-size:24px;color:#8b95b8;padding:30px 0}
 #tv .tv-rod{padding:12px 30px;background:#7a2a22;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden}
 #tv .tv-rod.ok{background:#16502f}
@@ -760,6 +769,14 @@ details.lgbox[open] summary h3::before{content:'▾ '}
     <div id="quadro-jc"></div>
   </section>
   <section id="v-logistica" class="hide"><div class="panel" id="lg-box"></div></section>
+  <section id="v-centralops" class="hide">
+    <div class="bar">
+      <h1>🧭 Central de Operações</h1>
+      <span style="color:var(--muted);font-size:12.5px;flex:1">Escolha o evento, a equipe de montadores, o pessoal do pátio, a frota e o motorista — tudo na linha do evento.</span>
+      <button class="pill" onclick="abrirPatioCadastro()" title="Ver/editar a lista de pessoal do pátio">👷 Cadastro do pátio</button>
+    </div>
+    <div id="centralops-lista"></div>
+  </section>
   <section id="v-eventos" class="hide">
     <nav class="tabbar" id="sub-eventos" style="margin-bottom:14px"></nav>
     <section id="v-equipes" class="hide">
@@ -2152,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '22/12 19:20';
+const VERSAO = '30/12 09:35';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -2631,6 +2648,13 @@ function padroesConfig(c){
   if(typeof c.urlCentral !== 'string') c.urlCentral = '';
   if(!Array.isArray(c.pracas)) c.pracas = [];
   if(!Array.isArray(c.cavalos)) c.cavalos = [];   /* cavalos mecânicos que puxam as carretas */
+  if(!Array.isArray(c.patioPessoal)) c.patioPessoal = [
+    {id:'pt1', nome:'Beatriz Rosa', funcao:'Encarregado'}, {id:'pt2', nome:'Guilherme Mendes', funcao:'Encarregado'},
+    {id:'pt3', nome:'Jonas Clementino', funcao:'Encarregado'}, {id:'pt4', nome:'Maycon Soares', funcao:'Encarregado'},
+    {id:'pt5', nome:'Patrícia Coelho', funcao:'Encarregado'}, {id:'pt6', nome:'Cleivisson Batista', funcao:'Encarregado'},
+    {id:'pt7', nome:'Thiago Tardim', funcao:'Conferente'}, {id:'pt8', nome:'Claudiney Coelho', funcao:'Conferente'},
+    {id:'pt9', nome:'Zaqueu Ribeiro', funcao:'Empilhador'}, {id:'pt10', nome:'Guilherme Carvalho', funcao:'Empilhador'}
+  ];   /* equipe do pátio/galpão — lista própria desta Central (não lê direto da Central de Conferência) */
   /* praças conhecidas da região, já com ponto no mapa e valor de REFERÊNCIA (confira e ajuste) */
   const PRACAS_PADRAO = [
     {nome:'Ponte Rio-Niterói (Ecoponte)', valorEixo:4.9, ponte:true, vezes:1},
@@ -13028,6 +13052,225 @@ function selFase(ev, cls, estilo){
     todas.map(x=>'<option value="'+x.replace(/"/g,'&quot;')+'" '+(x===f?'selected':'')+'>'+x+'</option>').join('')+'</select>';
 }
 
+/* ================= 🧭 CENTRAL DE OPERAÇÕES =================
+   Uma linha por evento: equipe de montadores, pessoal do pátio,
+   frota e motorista, tudo escalado sem abrir o evento. */
+function opsEventosAbertos(){
+  return eventos.filter(e=>!e.esp && !evEncerrado(e) && (e.mont || e.desm))
+    .sort((a,b)=>String(a.mont||a.desm||'9999-99-99').localeCompare(String(b.mont||b.desm||'9999-99-99')));
+}
+/* equipe de montadores e caminhão usam os selects já existentes no Quadro (selEquipe/selCaminhao);
+   depois que eles trocam ev.equipe/ev.veiculos, atualiza só esta linha (chips, motorista etc.) */
+function opsRowRefresh(e, id){
+  const t = e.target; if(!t || t.tagName !== 'SELECT') return;
+  const liga = t.getAttribute('onchange') || '';
+  if(!/quickEquipe|quickCaminhao/.test(liga)) return;
+  setTimeout(()=>{
+    const ev = eventos.find(x=>x.id===id); const el = document.getElementById('oprow-'+id);
+    if(ev && el) el.outerHTML = opsLinhaEvento(ev);
+  }, 0);
+}
+function renderCentralOps(){
+  const box = document.getElementById('centralops-lista'); if(!box) return;
+  const lista = opsEventosAbertos();
+  box.innerHTML = lista.length ? lista.map(opsLinhaEvento).join('') : '<div class="panel empty">Nenhum evento em aberto no momento.</div>';
+}
+function opsLinhaEvento(ev){
+  const eqAD = equipeADefinir(ev);
+  const diasMont = ev.mont ? difDias(HOJE, ev.mont) : null;
+  const pend = (ev.itens||[]).filter(i=>i.pendente).length;
+  const eqs = equipesDoEv(ev).length, ambs = (ev.etapas||[]).length;
+  const aDefinir = !(ev.veiculos && ev.veiculos.length);
+  const patio = ev.patioEquipe || [];
+  return '<div class="oprow" id="oprow-'+ev.id+'" onchange="opsRowRefresh(event,\''+ev.id+'\')">'+
+    '<div class="opinfo">'+
+      '<b class="opnome" title="Abrir o evento" onclick="verEvento(\''+ev.id+'\')">'+_lgEsc(ev.nome)+'</b>'+
+      '<div class="opchips">'+
+        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>MONT</i><b>'+(ev.mont?fmtD(ev.mont).slice(0,5):'—')+'</b></span>'+
+        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>EVENTO</i><b>'+(ev.evt?fmtD(ev.evt).slice(0,5):'—')+'</b></span>'+
+        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>DESM</i><b>'+(ev.desm?fmtD(ev.desm).slice(0,5):'—')+'</b></span>'+
+        opChip(ev)+
+        (eqAD ? '<span class="fase" style="background:#b0483c" title="Nenhuma equipe de montadores escolhida">🏗 FALTA EQUIPE'+(diasMont!=null?' · '+diasMont+' dia'+(diasMont===1?'':'s'):'')+'</span>' : '')+
+        (pend ? '<span class="fase" style="background:#b47f08" title="Itens do checklist ainda pendentes">📦 '+pend+' EM ABERTO</span>' : '')+
+        ((eqs || ambs) ? '<span class="fase" style="background:#5b3fa8" title="Frentes de trabalho deste evento">👷 '+eqs+' equipe'+(eqs===1?'':'s')+' · 🧩 '+ambs+' ambiente'+(ambs===1?'':'s')+'</span>' : '')+
+        (ev.opsObs ? '<span class="fase" style="background:#8a6f1e" title="'+_lgEsc(ev.opsObs)+'">📝 OBSERVAÇÃO — está na TV</span>' : '')+
+      '</div>'+
+    '</div>'+
+    '<div class="opctrls">'+
+      selEquipe(ev,'mini')+
+      '<button class="mini" id="ops-patio-btn-'+ev.id+'" onclick="opsTogglePatio(\''+ev.id+'\')">👷 Pátio ('+patio.length+')</button>'+
+      '<div id="ops-patio-'+ev.id+'" class="ops-pop hide">'+opsPatioPainel(ev)+'</div>'+
+      selCaminhao(ev,'mini','',aDefinir)+
+      '<span id="ops-mot-'+ev.id+'">'+opsSelMotorista(ev)+'</span>'+
+      opsObsBtn(ev)+
+      '<div id="ops-obs-'+ev.id+'" class="ops-pop hide">'+opsObsPainel(ev)+'</div>'+
+    '</div>'+
+  '</div>';
+}
+/* ---- observação do evento: mostrada na TV (Operações Externas) ---- */
+function opsObsBtn(ev){
+  const tem = !!(ev.opsObs && ev.opsObs.trim());
+  return '<button class="mini" id="ops-obs-btn-'+ev.id+'" style="'+(tem?'background:#fff6da;border-color:#e6c875;font-weight:700':'')+'" title="'+(tem?_lgEsc(ev.opsObs):'Acrescentar observação — aparece na TV')+'" onclick="opsToggleObs(\''+ev.id+'\')">📝 '+(tem?'Observação':'+ Observação')+'</button>';
+}
+function opsObsPainel(ev){
+  return '<div onclick="event.stopPropagation()">'+
+    '<div style="font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.4px;margin-bottom:6px">OBSERVAÇÃO — aparece na TV (Operações Externas)</div>'+
+    '<textarea id="ops-obs-txt-'+ev.id+'" rows="3" style="width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:13px;resize:vertical;font-family:inherit" placeholder="Ex.: levar escada extra, cliente pede silêncio após 22h…">'+_lgEsc(ev.opsObs||'')+'</textarea>'+
+    '<div style="display:flex;gap:6px;margin-top:6px">'+
+      '<button class="mini" style="font-weight:700;flex:1" onclick="opsSalvarObs(\''+ev.id+'\')">Salvar</button>'+
+      (ev.opsObs ? '<button class="mini danger" onclick="opsLimparObs(\''+ev.id+'\')">Remover</button>' : '')+
+    '</div>'+
+  '</div>';
+}
+function opsToggleObs(id){
+  document.querySelectorAll('.ops-pop').forEach(el=>{ if(el.id !== 'ops-obs-'+id) el.classList.add('hide'); });
+  const el = document.getElementById('ops-obs-'+id); if(el){ el.classList.toggle('hide'); if(!el.classList.contains('hide')){ const ta = document.getElementById('ops-obs-txt-'+id); if(ta) ta.focus(); } }
+}
+function opsSalvarObs(id){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  const el = document.getElementById('ops-obs-txt-'+id); const v = (el?el.value:'').trim();
+  ev.opsObs = v || null;
+  salvar();
+  const row = document.getElementById('oprow-'+id); if(row) row.outerHTML = opsLinhaEvento(ev);
+  try{ renderTV(); }catch(e){}
+  toast(v ? '📝 Observação salva — já aparece na TV.' : '📝 Observação removida.');
+}
+function opsLimparObs(id){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  ev.opsObs = null; salvar();
+  const row = document.getElementById('oprow-'+id); if(row) row.outerHTML = opsLinhaEvento(ev);
+  try{ renderTV(); }catch(e){}
+  toast('📝 Observação removida.');
+}
+/* ---- motorista (vaga 0 do caminhão escolhido) ---- */
+function opsSelMotorista(ev){
+  const aDefinir = !(ev.veiculos && ev.veiculos.length);
+  if(aDefinir) return '<span class="mini" style="color:var(--muted);border:1px dashed var(--line);display:inline-block;padding:4px 10px;border-radius:8px" title="Escolha o caminhão para poder escolher o motorista">🧑‍✈️ escolha o caminhão</span>';
+  const esc = escalaDo(ev); const vaga0 = esc.find(x=>x.i===0);
+  if(vaga0 && vaga0.fixo) return '<span class="mini" style="display:inline-block;padding:4px 10px;border:1px solid var(--line);border-radius:8px" title="Motorista fixo do agregado">🧑‍✈️ '+_lgEsc(vaga0.motorista||'—')+'</span>';
+  const atual = vaga0 ? vaga0.motorista : null;
+  return '<select class="mini" title="Escolher motorista" onclick="event.stopPropagation()" onchange="opsMotoristaChange(\''+ev.id+'\',this.value)">'+
+    '<option value="" '+(atual?'':'selected')+'>— sem motorista —</option>'+
+    motoristas.filter(m=>!m.saida).map(m=>'<option value="'+String(m.nome).replace(/"/g,'&quot;')+'" '+(m.nome===atual?'selected':'')+'>'+_lgEsc(m.nome)+'</option>').join('')+
+    '<option value="__novo">+ novo motorista…</option>'+
+  '</select>';
+}
+function opsMotoristaChange(id, v){
+  if(v === '__novo'){ opsMotoristaNovoForm(id); return; }
+  opsSetMotorista(id, v);
+}
+function opsSetMotorista(id, nome){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  setMotorista(id, 0, nome || null, 'mont');
+  try{ fechar('ov-ev'); }catch(e){}
+  const span = document.getElementById('ops-mot-'+id); if(span) span.innerHTML = opsSelMotorista(ev);
+}
+function opsMotoristaNovoForm(id){
+  const holder = document.getElementById('ops-mot-'+id); if(!holder) return;
+  holder.innerHTML = '<input id="ops-mot-novo-'+id+'" placeholder="Nome do motorista" style="padding:4px 8px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;width:150px">'+
+    '<button class="mini" onclick="opsMotoristaNovoSalvar(\''+id+'\')">OK</button>'+
+    '<button class="mini" onclick="opsMotoristaNovoCancelar(\''+id+'\')">✕</button>';
+  const el = document.getElementById('ops-mot-novo-'+id); if(el) el.focus();
+}
+function opsMotoristaNovoCancelar(id){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  const span = document.getElementById('ops-mot-'+id); if(span) span.innerHTML = opsSelMotorista(ev);
+}
+function opsMotoristaNovoSalvar(id){
+  const el = document.getElementById('ops-mot-novo-'+id); const nome = (el ? el.value : '').trim();
+  if(!nome) return toast('Digite o nome do motorista.');
+  if(!motoristas.some(m=>m.nome===nome)) motoristas.push({nome, agregado:false, veiculo:null, carreta:false, situacao:'Ativo'});
+  salvar();
+  opsSetMotorista(id, nome);
+  toast('🧑‍✈️ ' + nome + ' cadastrado e escalado como motorista em ' + (eventos.find(e=>e.id===id)||{}).nome + '.');
+}
+/* ---- pessoal do pátio (CONFIG.patioPessoal — cadastro próprio desta Central) ---- */
+function opsPatioPainel(ev){
+  const sel = new Set(ev.patioEquipe||[]);
+  const porFuncao = {};
+  (CONFIG.patioPessoal||[]).forEach(p=>{ (porFuncao[p.funcao||'Ajudante'] = porFuncao[p.funcao||'Ajudante'] || []).push(p); });
+  const ordem = ['Encarregado','Conferente','Empilhador','Ajudante'];
+  const funcoes = [...ordem.filter(f=>porFuncao[f]), ...Object.keys(porFuncao).filter(f=>!ordem.includes(f))];
+  return '<div onclick="event.stopPropagation()">'+
+    '<div style="font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.4px;margin-bottom:6px">PESSOAL DO PÁTIO</div>'+
+    (funcoes.length ? funcoes.map(f=>'<div style="margin-bottom:6px"><div style="font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:2px">'+_lgEsc(f).toUpperCase()+'</div>'+
+      porFuncao[f].map(p=>'<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;padding:2px 0;cursor:pointer">'+
+        '<input type="checkbox" '+(sel.has(p.nome)?'checked':'')+' onchange="opsPatioToggle(\''+ev.id+'\',\''+String(p.nome).replace(/'/g,"\\'")+'\',this.checked)"> '+_lgEsc(p.nome)+'</label>').join('')+
+    '</div>').join('') : '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Sem ninguém cadastrado ainda.</div>')+
+    '<div style="display:flex;gap:6px;margin-top:4px;border-top:1px dashed var(--line);padding-top:8px">'+
+      '<input id="ops-patio-nome-'+ev.id+'" placeholder="+ nome novo" style="flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:12.5px">'+
+      '<select id="ops-patio-funcao-'+ev.id+'" style="padding:5px 6px;border:1px solid var(--line);border-radius:7px;font-size:12.5px">'+
+        ['Encarregado','Conferente','Empilhador','Ajudante'].map(f=>'<option>'+f+'</option>').join('')+
+      '</select>'+
+    '</div>'+
+    '<button class="mini" style="margin-top:6px;width:100%" onclick="opsPatioAdicionar(\''+ev.id+'\')">+ Adicionar e escalar</button>'+
+  '</div>';
+}
+function opsTogglePatio(id){
+  document.querySelectorAll('.ops-pop').forEach(el=>{ if(el.id !== 'ops-patio-'+id) el.classList.add('hide'); });
+  const el = document.getElementById('ops-patio-'+id); if(el) el.classList.toggle('hide');
+}
+function opsPatioToggle(id, nome, marcado){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  const atual = new Set(ev.patioEquipe||[]);
+  if(marcado) atual.add(nome); else atual.delete(nome);
+  ev.patioEquipe = [...atual];
+  salvar();
+  const btn = document.getElementById('ops-patio-btn-'+id); if(btn) btn.textContent = '👷 Pátio ('+ev.patioEquipe.length+')';
+}
+function opsPatioAdicionar(id){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  const nomeEl = document.getElementById('ops-patio-nome-'+id); const funcaoEl = document.getElementById('ops-patio-funcao-'+id);
+  const nome = (nomeEl ? nomeEl.value : '').trim(); const funcao = funcaoEl ? funcaoEl.value : 'Ajudante';
+  if(!nome) return toast('Digite o nome.');
+  if(!CONFIG.patioPessoal.some(p=>p.nome===nome)) CONFIG.patioPessoal.push({id:'pt'+Date.now(), nome, funcao});
+  ev.patioEquipe = [...new Set([...(ev.patioEquipe||[]), nome])];
+  salvar();
+  renderCentralOps();
+  toast('👷 ' + nome + ' cadastrado no pátio (' + funcao + ') e escalado em ' + ev.nome + '.');
+}
+document.addEventListener('click', e=>{
+  if(e.target.closest && (e.target.closest('.ops-pop') || e.target.closest('[id^="ops-patio-btn-"]') || e.target.closest('[id^="ops-obs-btn-"]'))) return;
+  document.querySelectorAll('.ops-pop').forEach(el=>el.classList.add('hide'));
+});
+/* ---- cadastro geral do pátio (ver/editar/remover, fora do contexto de um evento) ---- */
+function abrirPatioCadastro(){
+  const corpo = '<div style="display:flex;gap:6px;margin-bottom:10px">'+
+      '<input id="pt-cad-nome" placeholder="Nome" style="flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px">'+
+      '<select id="pt-cad-funcao" style="padding:7px 8px;border:1px solid var(--line);border-radius:8px">'+
+        ['Encarregado','Conferente','Empilhador','Ajudante'].map(f=>'<option>'+f+'</option>').join('')+
+      '</select>'+
+      '<button class="mini" style="font-weight:700" onclick="patioCadAdicionar()">+ Adicionar</button>'+
+    '</div>'+
+    '<div id="pt-cad-lista"></div>';
+  lgModal('👷 Cadastro do pessoal do pátio', 'Lista própria desta Central — usada para escalar nos eventos', corpo);
+  renderPatioCadLista();
+}
+function renderPatioCadLista(){
+  const box = document.getElementById('pt-cad-lista'); if(!box) return;
+  const lista = CONFIG.patioPessoal||[];
+  box.innerHTML = lista.length ? lista.map(p=>
+    '<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:7px 0">'+
+      '<b style="flex:1">'+_lgEsc(p.nome)+'</b><span style="color:var(--muted);font-size:12.5px">'+_lgEsc(p.funcao||'Ajudante')+'</span>'+
+      '<button class="mini danger" onclick="patioCadRemover(\''+p.id+'\')">Remover</button>'+
+    '</div>').join('') : '<div style="color:var(--muted);font-size:13px">Ninguém cadastrado ainda.</div>';
+}
+function patioCadAdicionar(){
+  const nomeEl = document.getElementById('pt-cad-nome'); const funcaoEl = document.getElementById('pt-cad-funcao');
+  const nome = (nomeEl ? nomeEl.value : '').trim(); const funcao = funcaoEl ? funcaoEl.value : 'Ajudante';
+  if(!nome) return toast('Digite o nome.');
+  if(CONFIG.patioPessoal.some(p=>p.nome===nome)) return toast(nome + ' já está cadastrado.');
+  CONFIG.patioPessoal.push({id:'pt'+Date.now(), nome, funcao});
+  salvar(); nomeEl.value=''; renderPatioCadLista(); renderCentralOps();
+}
+function patioCadRemover(id){
+  const p = (CONFIG.patioPessoal||[]).find(x=>x.id===id); if(!p) return;
+  CONFIG.patioPessoal = CONFIG.patioPessoal.filter(x=>x.id!==id);
+  eventos.forEach(ev=>{ if(ev.patioEquipe && ev.patioEquipe.includes(p.nome)) ev.patioEquipe = ev.patioEquipe.filter(n=>n!==p.nome); });
+  salvar(); renderPatioCadLista(); renderCentralOps();
+  toast(p.nome + ' removido do cadastro do pátio.');
+}
+
 /* ===== VISÃO EM LISTA / POR SEMANA ===== */
 let VISTA = 'cards', POR_SEMANA = true;
 try{ VISTA = localStorage.getItem('cpl:vista') || 'cards'; POR_SEMANA = localStorage.getItem('cpl:semana') !== '0'; }catch(e){}
@@ -17630,7 +17873,7 @@ function relatorioCal(){
   w.document.close();
 }
 
-const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['operacoes','🔧 Operações'],['veiculos','🚚 Caminhões'],['eventos','👷 Equipe'],['integracoes','Integrações']];
+const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['centralops','🧭 Central de Operações'],['operacoes','🔧 Operações'],['veiculos','🚚 Caminhões'],['eventos','👷 Equipe'],['integracoes','Integrações']];
 /* grupos de abas que viraram sub-abas (pedido do Sergio: menos cliques, abas juntas) */
 const GRUPOS = {
   operacoes: [['opmont','🔨 Montagem'],['opand','🎪 Andamento'],['opdesm','📤 Desmontagem']],
@@ -17743,6 +17986,7 @@ function irPara(v){
   if(real==='opmont' || real==='opand' || real==='opdesm') renderOps();
   if(real==='carga') renderCarga();
   if(real==='logistica') renderLogistica();
+  if(real==='centralops') renderCentralOps();
 }
 function fechar(id){ document.getElementById(id).classList.remove('on'); }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && typeof fecharTV==='function') fecharTV(); if(e.key==='Escape'){ fechar('ov-ev'); fechar('ov-novo'); fechar('ov-lote'); fechar('ov-prodjc'); fechar('ov-hoje'); fechar('ov-rel'); fechar('ov-diarias'); fechar('ov-crono'); fechar('ov-amanha'); } });
@@ -18870,6 +19114,7 @@ function cardTV(o, D){
     cam.map(c=>'<div class="tv-lin" style="font-weight:800;color:'+(c.local?'#9be3b5':'#ffd88a')+'">'+esc(c.x.v.tipo+' '+c.x.v.placa)+' — '+esc(c.txt)+'</div>').join('')+
     (function(){ const b = resumoBloqueio(o.ev, o.fase, D); return b ? '<div class="tv-lin" style="font-weight:800;color:#ffb4a8">'+esc(b)+'</div>' : ''; })()+
     (function(){ const r = resumoTransito(o.ev, o.fase, D); return r ? '<div class="tv-lin" style="font-weight:800;color:'+(r.nivel===2?'#ffb4a8':r.nivel?'#ffd88a':'#9be3b5')+'">'+esc(r.txt)+'</div>' : ''; })()+
+    (o.ev.opsObs ? '<div class="tv-obs">📝 '+esc(o.ev.opsObs)+'</div>' : '')+
     al.map(a=>'<div class="tv-alerta">'+esc(a)+'</div>').join('')+
   '</div>';
 }
