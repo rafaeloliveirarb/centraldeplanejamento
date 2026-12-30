@@ -2169,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 11:10';
+const VERSAO = '30/12 11:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -13351,23 +13351,50 @@ function abrirPatioCadastro(){
    que já apareceu escalado em patio_demanda.colaboradores, e junta no cadastro local sem duplicar.
    o campo colaboradores pode vir como lista de nomes (string) ou de objetos {nome|name} — aceita os dois. */
 const _UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* o campo colaboradores do patio_demanda guarda só o ID da pessoa — pra achar o nome de verdade
+   precisamos da tabela de cadastro de pessoas de lá. Não sabemos o nome dela de antemão, então
+   tenta uma lista de nomes prováveis (mesmo padrão das outras tabelas já usadas: minúsculo, pt-br)
+   até achar uma que tenha linhas com id batendo com os ids usados no pátio e algum campo de nome. */
+const _TABELAS_PESSOAS_PATIO = ['colaboradores','funcionarios','pessoas','colaboradores_patio','funcionarios_patio','equipe_patio','pessoal','usuarios','membros','perfis','profiles'];
+const _CAMPOS_NOME_PATIO = ['nome','name','nome_completo','colaborador'];
+async function _acharTabelaPessoasPatio(idsUsados){
+  for(const tabela of _TABELAS_PESSOAS_PATIO){
+    try{
+      const linhas = await confRest(tabela+'?select=*&limit=200');
+      if(!Array.isArray(linhas) || !linhas.length) continue;
+      const campoNome = _CAMPOS_NOME_PATIO.find(c=>typeof linhas[0][c] === 'string');
+      if(!campoNome) continue;
+      const bateu = linhas.some(l=>l.id && idsUsados.has(String(l.id)));
+      if(bateu) return {tabela, campoNome, linhas};
+    }catch(e){ /* tabela não existe ou sem permissão — tenta a próxima */ }
+  }
+  return null;
+}
 async function patioCadPuxarDaConferencia(){
   const btn = document.getElementById('pt-cad-puxar');
   const txtOriginal = btn ? btn.textContent : '';
   try{
     if(btn){ btn.disabled = true; btn.textContent = '🔄 Buscando…'; }
     const linhas = await confRest('patio_demanda?select=colaboradores');
-    const nomes = new Set(); let achouId = false;
+    const idsUsados = new Set(); const nomesDiretos = new Set();
     (linhas||[]).forEach(l=>{
       (l.colaboradores||[]).forEach(c=>{
         let nome = null;
         if(typeof c === 'string') nome = c;
-        else if(c && typeof c === 'object') nome = c.nome || c.name || c.colaborador || null;
+        else if(c && typeof c === 'object') nome = c.nome || c.name || c.colaborador || c.id || null;
         nome = nome ? String(nome).trim() : '';
-        if(nome && _UUID_RE.test(nome)){ achouId = true; return; }  /* é um id, não um nome — não dá pra usar sem a tabela de pessoas */
-        if(nome) nomes.add(nome);
+        if(!nome) return;
+        if(_UUID_RE.test(nome)) idsUsados.add(nome); else nomesDiretos.add(nome);
       });
     });
+    const nomes = new Set(nomesDiretos); let tabelaAchada = null;
+    if(idsUsados.size){
+      tabelaAchada = await _acharTabelaPessoasPatio(idsUsados);
+      if(tabelaAchada){
+        const porId = {}; tabelaAchada.linhas.forEach(l=>{ if(l.id) porId[String(l.id)] = l[tabelaAchada.campoNome]; });
+        idsUsados.forEach(id=>{ if(porId[id]) nomes.add(String(porId[id]).trim()); });
+      }
+    }
     let add = 0;
     nomes.forEach(nome=>{
       const existe = (CONFIG.patioPessoal||[]).some(p=>p.nome.toLowerCase()===nome.toLowerCase());
@@ -13375,8 +13402,8 @@ async function patioCadPuxarDaConferencia(){
     });
     if(add) salvar();
     renderPatioCadLista(); renderCentralOps();
-    if(achouId && !nomes.size){
-      toast('A Central de Conferência guarda ali só o ID da pessoa, não o nome — preciso saber o nome da tabela de cadastro de colaboradores de lá pra buscar o nome certo.');
+    if(idsUsados.size && !tabelaAchada){
+      toast('Achei '+idsUsados.size+' pessoa(s) escalada(s) no pátio, mas só com ID — não encontrei a tabela de cadastro de pessoas de lá pra saber o nome. Se souber o nome dessa tabela, me diga que eu busco certo.');
     } else {
       toast(nomes.size ? ('Encontrei '+nomes.size+' colaborador(es) na Central de Conferência — '+add+' novo(s) adicionado(s) aqui.') : 'Não encontrei colaboradores cadastrados na Central de Conferência (patio_demanda veio vazio).');
     }
