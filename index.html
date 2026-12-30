@@ -2169,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 10:10';
+const VERSAO = '30/12 10:20';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -13062,6 +13062,14 @@ function opsEventosAbertos(){
     return !fim || fim >= HOJE;   /* já passou de vez (desmontagem/montagem encerrada antes de hoje): não entra */
   }).sort((a,b)=>String(a.mont||a.desm||'9999-99-99').localeCompare(String(b.mont||b.desm||'9999-99-99')));
 }
+/* DD/MM/AA — sempre com o ano, pra não confundir eventos de anos diferentes na mesma lista;
+   quando o ano é diferente do ano de hoje, destaca (é fácil passar batido só olhando dia/mês) */
+function opsFmtAno2(s){
+  const f = fmtD(s); if(f.length < 10) return f;
+  const curto = f.slice(0,6)+f.slice(8);
+  const ano = f.slice(6);
+  return ano !== HOJE.slice(0,4) ? '<span style="color:#b0483c">'+curto+'</span>' : curto;
+}
 /* equipe de montadores e caminhão usam os selects já existentes no Quadro (selEquipe/selCaminhao);
    depois que eles trocam ev.equipe/ev.veiculos, atualiza só esta linha (chips, motorista etc.) */
 function opsRowRefresh(e, id){
@@ -13089,9 +13097,9 @@ function opsLinhaEvento(ev){
     '<div class="opinfo">'+
       '<b class="opnome" title="Abrir o evento" onclick="verEvento(\''+ev.id+'\')">'+_lgEsc(ev.nome)+'</b>'+
       '<div class="opchips">'+
-        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>MONT</i><b>'+(ev.mont?fmtD(ev.mont).slice(0,5):'—')+'</b></span>'+
-        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>EVENTO</i><b>'+(ev.evt?fmtD(ev.evt).slice(0,5):'—')+'</b></span>'+
-        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>DESM</i><b>'+(ev.desm?fmtD(ev.desm).slice(0,5):'—')+'</b></span>'+
+        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>MONT</i><b>'+(ev.mont?opsFmtAno2(ev.mont):'—')+'</b></span>'+
+        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>EVENTO</i><b>'+(ev.evt?opsFmtAno2(ev.evt):'—')+'</b></span>'+
+        '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>DESM</i><b>'+(ev.desm?opsFmtAno2(ev.desm):'—')+'</b></span>'+
         opChip(ev)+
         (eqAD ? '<span class="fase" style="background:#b0483c" title="Nenhuma equipe de montadores escolhida">🏗 FALTA EQUIPE'+(diasMont!=null?(diasMont>=0?' · '+diasMont+' dia'+(diasMont===1?'':'s'):' · ATRASADA'):'')+'</span>' : '')+
         (!eqAD && ev.equipe===EQUIPE_TERC ? '<span class="fase" style="background:#2f7fe0" title="Montagem por equipe terceirizada">🤝 TERCEIRIZADA'+(ev.tercEmpresa?' · '+_lgEsc(ev.tercEmpresa):'')+'</span>' : '')+
