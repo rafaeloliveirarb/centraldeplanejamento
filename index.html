@@ -2169,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 09:35';
+const VERSAO = '30/12 09:45';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -13056,8 +13056,11 @@ function selFase(ev, cls, estilo){
    Uma linha por evento: equipe de montadores, pessoal do pátio,
    frota e motorista, tudo escalado sem abrir o evento. */
 function opsEventosAbertos(){
-  return eventos.filter(e=>!e.esp && !evEncerrado(e) && (e.mont || e.desm))
-    .sort((a,b)=>String(a.mont||a.desm||'9999-99-99').localeCompare(String(b.mont||b.desm||'9999-99-99')));
+  return eventos.filter(e=>{
+    if(e.esp || evEncerrado(e) || !(e.mont || e.desm)) return false;
+    const fim = dia(fimDesm(e)) || dia(fimMont(e)) || dia(e.mont) || '';
+    return !fim || fim >= HOJE;   /* já passou de vez (desmontagem/montagem encerrada antes de hoje): não entra */
+  }).sort((a,b)=>String(a.mont||a.desm||'9999-99-99').localeCompare(String(b.mont||b.desm||'9999-99-99')));
 }
 /* equipe de montadores e caminhão usam os selects já existentes no Quadro (selEquipe/selCaminhao);
    depois que eles trocam ev.equipe/ev.veiculos, atualiza só esta linha (chips, motorista etc.) */
