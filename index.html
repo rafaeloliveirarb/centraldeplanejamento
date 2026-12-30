@@ -2169,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 09:45';
+const VERSAO = '30/12 10:10';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -13093,22 +13093,88 @@ function opsLinhaEvento(ev){
         '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>EVENTO</i><b>'+(ev.evt?fmtD(ev.evt).slice(0,5):'—')+'</b></span>'+
         '<span class="dchip" style="font-size:11px;padding:2px 8px"><i>DESM</i><b>'+(ev.desm?fmtD(ev.desm).slice(0,5):'—')+'</b></span>'+
         opChip(ev)+
-        (eqAD ? '<span class="fase" style="background:#b0483c" title="Nenhuma equipe de montadores escolhida">🏗 FALTA EQUIPE'+(diasMont!=null?' · '+diasMont+' dia'+(diasMont===1?'':'s'):'')+'</span>' : '')+
+        (eqAD ? '<span class="fase" style="background:#b0483c" title="Nenhuma equipe de montadores escolhida">🏗 FALTA EQUIPE'+(diasMont!=null?(diasMont>=0?' · '+diasMont+' dia'+(diasMont===1?'':'s'):' · ATRASADA'):'')+'</span>' : '')+
+        (!eqAD && ev.equipe===EQUIPE_TERC ? '<span class="fase" style="background:#2f7fe0" title="Montagem por equipe terceirizada">🤝 TERCEIRIZADA'+(ev.tercEmpresa?' · '+_lgEsc(ev.tercEmpresa):'')+'</span>' : '')+
         (pend ? '<span class="fase" style="background:#b47f08" title="Itens do checklist ainda pendentes">📦 '+pend+' EM ABERTO</span>' : '')+
         ((eqs || ambs) ? '<span class="fase" style="background:#5b3fa8" title="Frentes de trabalho deste evento">👷 '+eqs+' equipe'+(eqs===1?'':'s')+' · 🧩 '+ambs+' ambiente'+(ambs===1?'':'s')+'</span>' : '')+
+        (ev.montOp ? '<span class="fase" style="background:#1c4fa0" title="Montadores específicos escalados: '+_lgEsc(montadoresBase(ev, ev.equipe||plano(ev).equipe).join(', '))+'">👤 TIME COM TROCA — '+montadoresBase(ev, ev.equipe||plano(ev).equipe).length+' pessoa(s)</span>' : '')+
         (ev.opsObs ? '<span class="fase" style="background:#8a6f1e" title="'+_lgEsc(ev.opsObs)+'">📝 OBSERVAÇÃO — está na TV</span>' : '')+
       '</div>'+
     '</div>'+
     '<div class="opctrls">'+
       selEquipe(ev,'mini')+
+      '<button class="mini" id="ops-mont-btn-'+ev.id+'" onclick="opsToggleMont(\''+ev.id+'\')">'+opsMontLabel(ev)+'</button>'+
+      '<div id="ops-mont-'+ev.id+'" class="ops-pop hide">'+opsMontadoresPainel(ev)+'</div>'+
       '<button class="mini" id="ops-patio-btn-'+ev.id+'" onclick="opsTogglePatio(\''+ev.id+'\')">👷 Pátio ('+patio.length+')</button>'+
       '<div id="ops-patio-'+ev.id+'" class="ops-pop hide">'+opsPatioPainel(ev)+'</div>'+
       selCaminhao(ev,'mini','',aDefinir)+
       '<span id="ops-mot-'+ev.id+'">'+opsSelMotorista(ev)+'</span>'+
       opsObsBtn(ev)+
       '<div id="ops-obs-'+ev.id+'" class="ops-pop hide">'+opsObsPainel(ev)+'</div>'+
+      '<button class="mini danger" title="Excluir este evento" onclick="opsExcluirEvento(\''+ev.id+'\')">✕ Excluir</button>'+
     '</div>'+
   '</div>';
+}
+/* ---- montadores específicos (ev.montOp): às vezes é só alguém da equipe, não todo mundo ---- */
+function opsMontLabel(ev){
+  const eq = ev.equipe || plano(ev).equipe;
+  const n = montadoresBase(ev, eq).length;
+  return ev.montOp ? '👤 '+n+' específico'+(n===1?'':'s') : '👷 Montadores ('+n+')';
+}
+function opsMontadoresPainel(ev){
+  const eq = ev.equipe || plano(ev).equipe;
+  const atual = new Set(montadoresBase(ev, eq));
+  const porEquipe = {};
+  todosMontadores().forEach(m=>{ const k = m.equipe==='piloto' ? 'Piloto' : (m.equipe||'—'); (porEquipe[k] = porEquipe[k] || []).push(m); });
+  const ks = Object.keys(porEquipe);
+  return '<div onclick="event.stopPropagation()">'+
+    '<div style="font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.4px;margin-bottom:6px">MONTADORES ESPECÍFICOS<br><span style="font-weight:500;text-transform:none;letter-spacing:0">marque só quem vai — não precisa ser a equipe inteira</span></div>'+
+    ks.map(k=>'<div style="margin-bottom:6px"><div style="font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:2px">'+_lgEsc(k).toUpperCase()+'</div>'+
+      porEquipe[k].map(m=>'<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;padding:2px 0;cursor:pointer">'+
+        '<input type="checkbox" '+(atual.has(m.nome)?'checked':'')+' onchange="opsMontadorToggle(\''+ev.id+'\',\''+String(m.nome).replace(/'/g,"\\'")+'\',this.checked)"> '+(m.lider?'👑 ':'')+_lgEsc(m.nome)+'</label>').join('')+
+    '</div>').join('')+
+    '<div style="display:flex;gap:6px;margin-top:4px;border-top:1px dashed var(--line);padding-top:8px">'+
+      '<input id="ops-mont-nome-'+ev.id+'" placeholder="+ nome avulso (só este evento)" style="flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:7px;font-size:12.5px">'+
+      '<button class="mini" onclick="opsMontadorAvulso(\''+ev.id+'\')">+ add</button>'+
+    '</div>'+
+    (ev.montOp ? '<button class="mini" style="margin-top:6px;width:100%" onclick="opsMontadorPadrao(\''+ev.id+'\')">↺ Voltar ao time padrão da equipe</button>' : '')+
+  '</div>';
+}
+function opsToggleMont(id){
+  document.querySelectorAll('.ops-pop').forEach(el=>{ if(el.id !== 'ops-mont-'+id) el.classList.add('hide'); });
+  const el = document.getElementById('ops-mont-'+id); if(el) el.classList.toggle('hide');
+}
+function opsMontadorToggle(id, nome, marcado){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  const eq = ev.equipe || plano(ev).equipe;
+  if(marcado){
+    trocaMontador(id, -1, nome);
+  } else {
+    const ix = montadoresBase(ev, eq).indexOf(nome);
+    if(ix < 0) return;
+    trocaMontador(id, ix, null);
+  }
+  try{ fechar('ov-ev'); }catch(e){}
+  const row = document.getElementById('oprow-'+id);
+  if(row){ row.outerHTML = opsLinhaEvento(ev); const novo = document.getElementById('ops-mont-'+id); if(novo) novo.classList.remove('hide'); }
+}
+function opsMontadorAvulso(id){
+  const el = document.getElementById('ops-mont-nome-'+id); const nome = (el?el.value:'').trim();
+  if(!nome) return toast('Digite o nome.');
+  trocaMontador(id, -1, nome);
+  try{ fechar('ov-ev'); }catch(e){}
+  const ev = eventos.find(e=>e.id===id); const row = document.getElementById('oprow-'+id);
+  if(row){ row.outerHTML = opsLinhaEvento(ev); const novo = document.getElementById('ops-mont-'+id); if(novo) novo.classList.remove('hide'); }
+}
+function opsMontadorPadrao(id){
+  trocaMontador(id, -2, null);
+  try{ fechar('ov-ev'); }catch(e){}
+  const ev = eventos.find(e=>e.id===id); const row = document.getElementById('oprow-'+id); if(row) row.outerHTML = opsLinhaEvento(ev);
+}
+function opsExcluirEvento(id){
+  const antes = eventos.length;
+  excluirEvento(id);
+  if(eventos.length !== antes) renderCentralOps();
 }
 /* ---- observação do evento: mostrada na TV (Operações Externas) ---- */
 function opsObsBtn(ev){
@@ -13233,7 +13299,7 @@ function opsPatioAdicionar(id){
   toast('👷 ' + nome + ' cadastrado no pátio (' + funcao + ') e escalado em ' + ev.nome + '.');
 }
 document.addEventListener('click', e=>{
-  if(e.target.closest && (e.target.closest('.ops-pop') || e.target.closest('[id^="ops-patio-btn-"]') || e.target.closest('[id^="ops-obs-btn-"]'))) return;
+  if(e.target.closest && (e.target.closest('.ops-pop') || e.target.closest('[id^="ops-patio-btn-"]') || e.target.closest('[id^="ops-obs-btn-"]') || e.target.closest('[id^="ops-mont-btn-"]'))) return;
   document.querySelectorAll('.ops-pop').forEach(el=>el.classList.add('hide'));
 });
 /* ---- cadastro geral do pátio (ver/editar/remover, fora do contexto de um evento) ---- */
