@@ -2169,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 10:20';
+const VERSAO = '30/12 10:35';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const SEM_PRODUTOR = 'Sem produtor';
@@ -13060,7 +13060,14 @@ function opsEventosAbertos(){
     if(e.esp || evEncerrado(e) || !(e.mont || e.desm)) return false;
     const fim = dia(fimDesm(e)) || dia(fimMont(e)) || dia(e.mont) || '';
     return !fim || fim >= HOJE;   /* já passou de vez (desmontagem/montagem encerrada antes de hoje): não entra */
-  }).sort((a,b)=>String(a.mont||a.desm||'9999-99-99').localeCompare(String(b.mont||b.desm||'9999-99-99')));
+  }).sort((a,b)=>{
+    /* mais perto de hoje primeiro (seja um atraso que precisa de atenção ou o que está por vir),
+       não ordem crescente pura — senão um evento de meses atrás (p.ex. empréstimo sem devolução)
+       fica na frente de operações de hoje/amanhã, que são o que mais importa agora */
+    const keyA = dia(a.mont||a.desm)||HOJE, keyB = dia(b.mont||b.desm)||HOJE;
+    const da = Math.abs(difDias(HOJE, keyA)), db = Math.abs(difDias(HOJE, keyB));
+    return da!==db ? da-db : keyA.localeCompare(keyB);
+  });
 }
 /* DD/MM/AA — sempre com o ano, pra não confundir eventos de anos diferentes na mesma lista;
    quando o ano é diferente do ano de hoje, destaca (é fácil passar batido só olhando dia/mês) */
