@@ -2169,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 11:00';
+const VERSAO = '30/12 11:10';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -2656,6 +2656,16 @@ function padroesConfig(c){
     {id:'pt7', nome:'Thiago Tardim', funcao:'Conferente'}, {id:'pt8', nome:'Claudiney Coelho', funcao:'Conferente'},
     {id:'pt9', nome:'Zaqueu Ribeiro', funcao:'Empilhador'}, {id:'pt10', nome:'Guilherme Carvalho', funcao:'Empilhador'}
   ];   /* equipe do pátio/galpão — lista própria desta Central (não lê direto da Central de Conferência) */
+  /* limpeza: a 1ª tentativa de puxar da Central de Conferência trouxe IDs (uuid) em vez de nomes
+     — o campo "colaboradores" de lá guarda referência, não o nome em texto. Remove o que entrou errado. */
+  (function(){
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const ruins = new Set((c.patioPessoal||[]).filter(p=>UUID.test(p.nome)).map(p=>p.nome));
+    if(ruins.size){
+      c.patioPessoal = c.patioPessoal.filter(p=>!UUID.test(p.nome));
+      (eventos||[]).forEach(ev=>{ if(ev.patioEquipe && ev.patioEquipe.length) ev.patioEquipe = ev.patioEquipe.filter(n=>!ruins.has(n)); });
+    }
+  })();
   /* praças conhecidas da região, já com ponto no mapa e valor de REFERÊNCIA (confira e ajuste) */
   const PRACAS_PADRAO = [
     {nome:'Ponte Rio-Niterói (Ecoponte)', valorEixo:4.9, ponte:true, vezes:1},
@@ -13340,19 +13350,21 @@ function abrirPatioCadastro(){
 /* puxa da Central de Conferência (banco dela, só leitura — mesma ponte da voz da TV) todo nome
    que já apareceu escalado em patio_demanda.colaboradores, e junta no cadastro local sem duplicar.
    o campo colaboradores pode vir como lista de nomes (string) ou de objetos {nome|name} — aceita os dois. */
+const _UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function patioCadPuxarDaConferencia(){
   const btn = document.getElementById('pt-cad-puxar');
   const txtOriginal = btn ? btn.textContent : '';
   try{
     if(btn){ btn.disabled = true; btn.textContent = '🔄 Buscando…'; }
     const linhas = await confRest('patio_demanda?select=colaboradores');
-    const nomes = new Set();
+    const nomes = new Set(); let achouId = false;
     (linhas||[]).forEach(l=>{
       (l.colaboradores||[]).forEach(c=>{
         let nome = null;
         if(typeof c === 'string') nome = c;
         else if(c && typeof c === 'object') nome = c.nome || c.name || c.colaborador || null;
         nome = nome ? String(nome).trim() : '';
+        if(nome && _UUID_RE.test(nome)){ achouId = true; return; }  /* é um id, não um nome — não dá pra usar sem a tabela de pessoas */
         if(nome) nomes.add(nome);
       });
     });
@@ -13363,7 +13375,11 @@ async function patioCadPuxarDaConferencia(){
     });
     if(add) salvar();
     renderPatioCadLista(); renderCentralOps();
-    toast(nomes.size ? ('Encontrei '+nomes.size+' colaborador(es) na Central de Conferência — '+add+' novo(s) adicionado(s) aqui.') : 'Não encontrei colaboradores cadastrados na Central de Conferência (patio_demanda veio vazio).');
+    if(achouId && !nomes.size){
+      toast('A Central de Conferência guarda ali só o ID da pessoa, não o nome — preciso saber o nome da tabela de cadastro de colaboradores de lá pra buscar o nome certo.');
+    } else {
+      toast(nomes.size ? ('Encontrei '+nomes.size+' colaborador(es) na Central de Conferência — '+add+' novo(s) adicionado(s) aqui.') : 'Não encontrei colaboradores cadastrados na Central de Conferência (patio_demanda veio vazio).');
+    }
   }catch(e){
     toast('Não consegui buscar na Central de Conferência agora (ela pode estar fora do ar). Tente de novo em instantes.');
   }finally{
