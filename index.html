@@ -2169,7 +2169,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 10:45';
+const VERSAO = '30/12 11:00';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -13322,16 +13322,53 @@ document.addEventListener('click', e=>{
 });
 /* ---- cadastro geral do pátio (ver/editar/remover, fora do contexto de um evento) ---- */
 function abrirPatioCadastro(){
-  const corpo = '<div style="display:flex;gap:6px;margin-bottom:10px">'+
+  const corpo = '<div style="display:flex;gap:6px;margin-bottom:8px">'+
       '<input id="pt-cad-nome" placeholder="Nome" style="flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:8px">'+
       '<select id="pt-cad-funcao" style="padding:7px 8px;border:1px solid var(--line);border-radius:8px">'+
         ['Encarregado','Conferente','Empilhador','Ajudante'].map(f=>'<option>'+f+'</option>').join('')+
       '</select>'+
       '<button class="mini" style="font-weight:700" onclick="patioCadAdicionar()">+ Adicionar</button>'+
     '</div>'+
+    '<div style="margin-bottom:10px">'+
+      '<button class="mini" id="pt-cad-puxar" style="width:100%" onclick="patioCadPuxarDaConferencia()">🔄 Puxar todos os colaboradores da Central de Conferência</button>'+
+      '<div style="font-size:11.5px;color:var(--muted);margin-top:4px">Busca na Central de Conferência todo mundo que já foi escalado no pátio e adiciona aqui quem ainda não está na lista (sem duplicar).</div>'+
+    '</div>'+
     '<div id="pt-cad-lista"></div>';
   lgModal('👷 Cadastro do pessoal do pátio', 'Lista própria desta Central — usada para escalar nos eventos', corpo);
   renderPatioCadLista();
+}
+/* puxa da Central de Conferência (banco dela, só leitura — mesma ponte da voz da TV) todo nome
+   que já apareceu escalado em patio_demanda.colaboradores, e junta no cadastro local sem duplicar.
+   o campo colaboradores pode vir como lista de nomes (string) ou de objetos {nome|name} — aceita os dois. */
+async function patioCadPuxarDaConferencia(){
+  const btn = document.getElementById('pt-cad-puxar');
+  const txtOriginal = btn ? btn.textContent : '';
+  try{
+    if(btn){ btn.disabled = true; btn.textContent = '🔄 Buscando…'; }
+    const linhas = await confRest('patio_demanda?select=colaboradores');
+    const nomes = new Set();
+    (linhas||[]).forEach(l=>{
+      (l.colaboradores||[]).forEach(c=>{
+        let nome = null;
+        if(typeof c === 'string') nome = c;
+        else if(c && typeof c === 'object') nome = c.nome || c.name || c.colaborador || null;
+        nome = nome ? String(nome).trim() : '';
+        if(nome) nomes.add(nome);
+      });
+    });
+    let add = 0;
+    nomes.forEach(nome=>{
+      const existe = (CONFIG.patioPessoal||[]).some(p=>p.nome.toLowerCase()===nome.toLowerCase());
+      if(!existe){ CONFIG.patioPessoal.push({id:'pt'+Date.now()+Math.random().toString(36).slice(2,6), nome, funcao:'Ajudante'}); add++; }
+    });
+    if(add) salvar();
+    renderPatioCadLista(); renderCentralOps();
+    toast(nomes.size ? ('Encontrei '+nomes.size+' colaborador(es) na Central de Conferência — '+add+' novo(s) adicionado(s) aqui.') : 'Não encontrei colaboradores cadastrados na Central de Conferência (patio_demanda veio vazio).');
+  }catch(e){
+    toast('Não consegui buscar na Central de Conferência agora (ela pode estar fora do ar). Tente de novo em instantes.');
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = txtOriginal || '🔄 Puxar todos os colaboradores da Central de Conferência'; }
+  }
 }
 function renderPatioCadLista(){
   const box = document.getElementById('pt-cad-lista'); if(!box) return;
