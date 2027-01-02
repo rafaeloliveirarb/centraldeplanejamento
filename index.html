@@ -794,6 +794,7 @@ body.pl-collapsed #pl-content{margin-left:var(--pl-sidebar-w-collapsed)}
     <button class="pl-nav" onclick="plAcao('abrirPuxarCard')"><span class="pl-ic">📥</span><span class="pl-txt">Puxar card do Pipefy</span></button>
     <button class="pl-nav" onclick="plAcao('exportarBackup')"><span class="pl-ic">💾</span><span class="pl-txt">Backup (baixar)</span></button>
     <button class="pl-nav" onclick="plAcao('abrirDiagNuvem')"><span class="pl-ic">☁️</span><span class="pl-txt">Diagnóstico da nuvem</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirZerarFrota')"><span class="pl-ic">🧹</span><span class="pl-txt">Zerar caminhões por data</span></button>
 
     <div class="pl-group-tit">Configurações</div>
     <button class="pl-nav" data-pl-view="integracoes" onclick="plGo('integracoes',this)"><span class="pl-ic">🔗</span><span class="pl-txt">Integrações e cadastros</span></button>
@@ -2441,7 +2442,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '02/01 14:45 — 2.0 (Painel Logística: mensagem do motorista pronta assim que vincula)';
+const VERSAO = '02/01 15:05 — 2.0 (Ferramentas avançadas: zerar caminhões por data)';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -4309,6 +4310,33 @@ function limparDiasFora(id){
   if(typeof agendarEscalaEv === 'function') agendarEscalaEv(id);
   salvar(); renderQuadro(); verEvento(id);
   toast('📅 Dias fora da montagem e da desmontagem retirados — a Escala de Montadores é atualizada em seguida.');
+}
+/* ===== Ferramenta avançada: zerar (tirar) todos os caminhões vinculados a partir de uma data =====
+   Só mexe em caminhão/motorista (veiculos/escala) — equipe e produtor não são tocados.
+   Usado para limpar vínculos antigos/errados de uma vez, sem precisar abrir evento por evento. */
+function zerarFrotaAPartir(dataISO){
+  const alvo = eventos.filter(ev => ev.mont && !ev.esp && dia(ev.mont) >= dataISO);
+  alvo.forEach(ev=>{
+    ev.veiculos = [];
+    ev.escala = [];
+    if(temFrotaDesm(ev)){ ev.veiculosD = []; ev.escalaD = []; }
+    if(ev.apD) ev.apD.caminhao = false;
+  });
+  return alvo;
+}
+function abrirZerarFrota(){
+  const d = prompt('Tirar TODOS os caminhões vinculados dos eventos com montagem a partir de qual data?\n(equipe e produtor não são mexidos — só caminhão/motorista)\n\nFormato: AAAA-MM-DD', '2027-01-02');
+  if(!d) return;
+  const dataISO = String(d).trim().slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dataISO)) return toast('Data inválida — use o formato AAAA-MM-DD.');
+  const prevê = eventos.filter(ev => ev.mont && !ev.esp && dia(ev.mont) >= dataISO);
+  if(!prevê.length) return toast('Nenhum evento (não cancelado/finalizado) com montagem a partir de ' + dataISO + '.');
+  const nomes = prevê.slice(0,8).map(e=>e.nome).join(', ') + (prevê.length > 8 ? ' e mais ' + (prevê.length - 8) : '');
+  if(!confirm('Vai tirar os caminhões vinculados de ' + prevê.length + ' evento(s) com montagem a partir de ' + dataISO + ':\n\n' + nomes + '\n\nTodos voltam a "A definir". Equipe e produtor NÃO são mexidos. Confirma?')) return;
+  const alvo = zerarFrotaAPartir(dataISO);
+  marcarPlanoSujo(); limparSecCache(); salvar(); replanejar(true);
+  renderQuadro(); try{ renderLogistica(); }catch(e){} try{ renderTV(); }catch(e){}
+  toast('🧹 Caminhões tirados de ' + alvo.length + ' evento(s) a partir de ' + dataISO + ' — voltam a "A definir".');
 }
 /* rótulo da operação: fase e dia dela */
 function rotuloOp(o, sep){
