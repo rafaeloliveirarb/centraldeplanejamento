@@ -743,7 +743,6 @@ body.pl-collapsed #pl-content{margin-left:var(--pl-sidebar-w-collapsed)}
     <button class="pl-nav" data-pl-view="dashboard" onclick="plGo('dashboard',this)"><span class="pl-ic">📊</span><span class="pl-txt">Dashboard Gerencial</span></button>
     <button class="pl-nav" onclick="plAcao('abrirHoje')"><span class="pl-ic">🔔</span><span class="pl-txt">Operações de hoje</span></button>
     <button class="pl-nav" onclick="plAcao('abrirAmanha')"><span class="pl-ic">🌙</span><span class="pl-txt">O que sai amanhã</span></button>
-    <button class="pl-nav" onclick="plAcao('abrirMeuDia')"><span class="pl-ic">🙋</span><span class="pl-txt">Meu dia</span></button>
     <button class="pl-nav" onclick="plAcao('abrirPico')"><span class="pl-ic">📈</span><span class="pl-txt">Previsão de pico</span></button>
     <button class="pl-nav" onclick="plAcao('abrirSemana')"><span class="pl-ic">📊</span><span class="pl-txt">Resumo da semana</span></button>
     <button class="pl-nav" onclick="plAcao('whatsDoDia')"><span class="pl-ic">📲</span><span class="pl-txt">WhatsApp dos líderes (hoje)</span></button>
@@ -754,7 +753,6 @@ body.pl-collapsed #pl-content{margin-left:var(--pl-sidebar-w-collapsed)}
     <button class="pl-nav" data-pl-view="centralops" onclick="plGo('centralops',this)"><span class="pl-ic">🧭</span><span class="pl-txt">Central de Operações</span></button>
     <button class="pl-nav" data-pl-view="calendario" onclick="plGo('calendario',this)"><span class="pl-ic">📅</span><span class="pl-txt">Calendário</span></button>
     <button class="pl-nav" onclick="plAcao('abrirLinha')"><span class="pl-ic">🗓</span><span class="pl-txt">Linha do tempo</span></button>
-    <button class="pl-nav" data-pl-view="jcamilo" onclick="plGo('jcamilo',this)"><span class="pl-ic">🗂</span><span class="pl-txt">Quadro J. Camilo</span></button>
 
     <div class="pl-group-tit">Eventos</div>
     <button class="pl-nav" onclick="plAcao('abrirNovo')"><span class="pl-ic">➕</span><span class="pl-txt">Novo evento</span></button>
@@ -783,7 +781,6 @@ body.pl-collapsed #pl-content{margin-left:var(--pl-sidebar-w-collapsed)}
 
     <div class="pl-group-tit">Pendências</div>
     <button class="pl-nav" onclick="plAcao('abrirPendencias')"><span class="pl-ic">🚨</span><span class="pl-txt">Central de pendências</span></button>
-    <button class="pl-nav" onclick="plAcao('abrirSemaforo')"><span class="pl-ic">🚦</span><span class="pl-txt">Pode vender?</span></button>
     <button class="pl-nav" onclick="plAcao('abrirRisco')"><span class="pl-ic">⚠️</span><span class="pl-txt">Eventos em risco</span></button>
     <button class="pl-nav" data-pl-view="conflitos" onclick="plGo('conflitos',this)"><span class="pl-ic">🧭</span><span class="pl-txt">Gestão de Conflitos</span></button>
     <button class="pl-nav" data-pl-view="controlemat" onclick="plGo('controlemat',this)"><span class="pl-ic">📦</span><span class="pl-txt">Controle de Materiais</span></button>
@@ -2444,7 +2441,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '02/01 13:58 — 2.0 (Menu lateral: grupos recolhíveis)';
+const VERSAO = '02/01 14:45 — 2.0 (Painel Logística: mensagem do motorista pronta assim que vincula)';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -9023,6 +9020,13 @@ const temFrotaDesm = ev => Array.isArray(ev.veiculosD);
 const frotaDo = (ev, fase) => (fase==='desm' && temFrotaDesm(ev))
   ? ev.veiculosD
   : ((ev.veiculos && ev.veiculos.length) ? ev.veiculos : plano(ev).frota);
+/* true só quando o caminhão foi de fato escolhido (por você ou por importação) —
+   false quando frotaDo() está devolvendo a sugestão da IA (plano(ev).frota), que
+   ainda não foi aceita. Usado no Painel de Logística para não mostrar sugestão
+   como se já fosse caminhão vinculado. */
+const frotaConfirmada = (ev, fase) => (fase==='desm' && temFrotaDesm(ev))
+  ? !!(ev.veiculosD && ev.veiculosD.length)
+  : !!(ev.veiculos && ev.veiculos.length);
 function escalaDo(ev, fase){
   const desm = fase==='desm' && temFrotaDesm(ev);
   const fr = frotaDo(ev, fase);
@@ -10807,6 +10811,7 @@ function lgAddViagem(evId, vid, fase, motorista, carga, D){
   if(carga) setCargaViagem(evId, fase, i, carga);
   try{ fechar('ov-ev'); }catch(e){}
   renderLogistica();
+  if(motorista) abrirLogisticaViagem(evId, fase, i);
 }
 /* vincula um CAVALO ao evento: com carreta (a Central sugere qual) ou sozinho, sem precisar abrir o card */
 function lgVincularCavalo(evId, cid, fase, solo, motorista, carga, D){
@@ -10825,12 +10830,14 @@ function lgVincularCavalo(evId, cid, fase, solo, motorista, carga, D){
   try{ fechar('ov-ev'); }catch(e){}
   renderLogistica();
   toast('🚛 ' + (c?c.placa:'Cavalo') + ' entrou puxando ' + sug.tipo + ' ' + sug.placa + ' — pode trocar a carreta na linha da viagem.');
+  if(motorista) abrirLogisticaViagem(evId, fase, i);
 }
 /* troca o motorista de uma viagem já vinculada, sem abrir o card do evento */
 function lgSetMotoristaViagem(evId, vaga, nome, fase){
   setMotorista(evId, vaga, nome, fase);
   try{ fechar('ov-ev'); }catch(e){}
   renderLogistica();
+  if(nome) abrirLogisticaViagem(evId, fase, vaga);
 }
 /* horário de saída desta viagem, sem abrir o card do evento */
 function lgSetHoraViagem(evId, vaga, val, fase){
@@ -10859,7 +10866,9 @@ function htmlCaminhoesTab(dias){
       if(o.fora || o.ev.manutPai) return;
       (o.viagens||[]).forEach(x=>{
         if(x.jaLocal) return;
-        linhas.push({ev:o.ev, fase:x.fase||o.fase, x});
+        const fase2 = x.fase||o.fase;
+        if(!frotaConfirmada(o.ev, fase2)) return; /* ainda é só sugestão da IA — não mostra como vinculado */
+        linhas.push({ev:o.ev, fase:fase2, x});
       });
     });
     const linhasHtml = linhas.length ? linhas.map(z=>{
@@ -13426,6 +13435,25 @@ function periodoDashboard(){
   return {ini:HOJE, fim:somaDiaISO(HOJE, 7)}; /* semana (padrão) */
 }
 
+/* cliques nos cartões do Dashboard levam à tela que já mostra aquilo em detalhe —
+   nada novo é criado, só atalhos para telas que já existem */
+function dbIrQuadro(esp, ini, fim){
+  espFiltro = esp || 'ativos';
+  dataIni = ini || ''; dataFim = fim || '';
+  try{ document.getElementById('filtro-esp').value = espFiltro; }catch(e){}
+  try{ document.getElementById('f-data-ini').value = dataIni; document.getElementById('f-data-fim').value = dataFim; }catch(e){}
+  plGo('quadro', null);
+  try{ renderPeriodos(); }catch(e){}
+  renderQuadro();
+}
+function dbIrRisco(){ abrirRisco(); }
+function dbIrConflitos(nivel){
+  plGo('conflitos', null);
+  try{ document.getElementById('cf-nivel').value = nivel || ''; }catch(e){}
+  renderConflitos();
+}
+function dbIrTela(view){ plGo(view, null); }
+
 function renderDashboardGerencial(){
   const box = document.getElementById('v-dashboard'); if(!box) return;
   const custom = document.getElementById('db-custom');
@@ -13435,17 +13463,17 @@ function renderDashboardGerencial(){
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const d = dadosDashboardGerencial(ini, fim);
   const cardsBox = document.getElementById('db-cards'); if(!cardsBox) return;
-  const card = (rot, val, cor) => '<div style="flex:1;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:10px 14px'+(cor?';border-left:4px solid '+cor:'')+'"><div style="font-size:10.5px;letter-spacing:.5px;color:var(--muted);font-weight:700;text-transform:uppercase">'+rot+'</div><div style="font-size:20px;font-weight:800;margin-top:2px">'+val+'</div></div>';
+  const card = (rot, val, cor, onclick) => '<div style="flex:1;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:10px 14px'+(cor?';border-left:4px solid '+cor:'')+(onclick?';cursor:pointer':'')+'" '+(onclick?'title="Ver detalhes" onclick="'+onclick+'"':'')+'><div style="font-size:10.5px;letter-spacing:.5px;color:var(--muted);font-weight:700;text-transform:uppercase">'+rot+'</div><div style="font-size:20px;font-weight:800;margin-top:2px">'+val+'</div></div>';
   cardsBox.innerHTML =
-    card('Eventos programados', d.programados) +
-    card('Eventos concluídos', d.concluidos) +
-    card('Eventos em andamento', d.andamento) +
-    card('Eventos em risco', d.risco, d.risco ? '#b0483c' : null) +
-    card('Conflitos críticos', d.conflitosCriticos, d.conflitosCriticos ? '#b0483c' : null) +
-    card('Conflitos de atenção', d.conflitosAtencao, d.conflitosAtencao ? '#a86412' : null) +
-    card('Equipes alocadas', d.equipesAlocadas) +
-    card('Veículos programados', d.veiculosProgramados) +
-    card('Pendências operacionais', d.pendencias, d.pendencias ? '#a86412' : null);
+    card('Eventos programados', d.programados, null, 'dbIrQuadro(\'ativos\',\''+ini+'\',\''+fim+'\')') +
+    card('Eventos concluídos', d.concluidos, null, 'dbIrQuadro(\'finalizado\',\''+ini+'\',\''+fim+'\')') +
+    card('Eventos em andamento', d.andamento, null, 'dbIrQuadro(\'ativos\',\''+ini+'\',\''+fim+'\')') +
+    card('Eventos em risco', d.risco, d.risco ? '#b0483c' : null, 'dbIrRisco()') +
+    card('Conflitos críticos', d.conflitosCriticos, d.conflitosCriticos ? '#b0483c' : null, 'dbIrConflitos(\'critico\')') +
+    card('Conflitos de atenção', d.conflitosAtencao, d.conflitosAtencao ? '#a86412' : null, 'dbIrConflitos(\'atencao\')') +
+    card('Equipes alocadas', d.equipesAlocadas, null, 'dbIrTela(\'equipes\')') +
+    card('Veículos programados', d.veiculosProgramados, null, 'dbIrTela(\'veiculos\')') +
+    card('Pendências operacionais', d.pendencias, d.pendencias ? '#a86412' : null, 'dbIrQuadro(\'ativos\',\''+ini+'\',\''+fim+'\')');
 
   /* indicadores disponíveis */
   const oc = ocupacaoFrota(ini, fim);
@@ -17827,6 +17855,24 @@ function zapViagem(evId, fase, i){
   const n = zap(m.tel);
   window.open(n ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(txt) : 'https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   if(!n) toast('Sem WhatsApp cadastrado para ' + (x.motorista || 'o motorista') + ' — abri para você escolher o contato. Cadastre o número no Painel Logística.');
+}
+/* assim que o evento, o caminhão e o motorista ficam definidos no Painel de Logística
+   (vinculando ou trocando o motorista na linha), a mensagem pronta pro motorista já aparece
+   — sem precisar abrir o card do evento nem procurar na lista "📋 Logística" */
+function abrirLogisticaViagem(evId, fase, i){
+  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
+  const x = viagemDe(ev, fase, i);
+  if(!x.motorista) return;
+  let texto = ''; try{ texto = msgViagemMotorista(ev, fase, x); }catch(e){ return; }
+  const v = x.v ? veiculos.find(z=>z.id===x.v) : null;
+  lgModal('📲 Logística pronta — ' + _lgEsc(x.motorista),
+    _lgEsc(ev.nome) + (v ? ' · ' + _lgEsc(v.tipo + ' ' + v.placa) : '') + ' · ' + (fase==='desm' ? 'desmontagem' : 'montagem'),
+    '<pre style="white-space:pre-wrap;font:inherit;font-size:13px;background:#f6f8fc;border-radius:9px;padding:12px 14px;margin:0">'+_lgEsc(texto)+'</pre>'+
+    '<div style="display:flex;gap:8px;margin-top:10px">'+
+      '<button class="mini" onclick="copiarViagem(\''+evId+'\',\''+fase+'\','+i+')">📋 Copiar</button>'+
+      '<button class="mini" style="background:#0f8a4d;color:#fff" onclick="zapViagem(\''+evId+'\',\''+fase+'\','+i+')">📲 WhatsApp</button>'+
+      '<button class="mini" onclick="fechar(\'ov-lg\')">Fechar</button>'+
+    '</div>');
 }
 function mensagemEscala(ev){
   const eq = ev.equipe || plano(ev).equipe;
