@@ -683,8 +683,14 @@ body.pl-collapsed #pl-toggle{margin-left:0}
 #pl-search::placeholder{color:rgba(255,255,255,.55)}
 body.pl-collapsed .pl-search-wrap{display:none}
 .pl-groups{flex:1 1 auto;padding:4px 10px 14px}
-.pl-group-tit{color:rgba(255,255,255,.4);font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:14px 10px 4px}
+.pl-group-tit{color:rgba(255,255,255,.4);font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:14px 10px 4px;cursor:pointer;display:flex;align-items:center;gap:6px;user-select:none}
+.pl-group-tit:hover{color:rgba(255,255,255,.75)}
+.pl-group-tit::after{content:'▸';font-size:9px;transition:transform .12s ease}
+.pl-group-tit.pl-aberto::after{transform:rotate(90deg)}
 body.pl-collapsed .pl-group-tit{display:none}
+.pl-nav[data-pl-gbody]{display:none}
+.pl-nav[data-pl-gbody].pl-g-aberto{display:flex}
+body.pl-collapsed .pl-nav[data-pl-gbody]{display:flex}
 .pl-nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:rgba(255,255,255,.82);padding:9px 10px;border-radius:8px;font:inherit;font-size:13.5px;white-space:nowrap}
 .pl-nav:hover{background:rgba(255,255,255,.08);color:#fff}
 .pl-nav.pl-on{background:rgba(240,133,30,.18);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 var(--pl-orange)}
@@ -2438,7 +2444,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '02/01 11:49 — 2.0 (Dashboard: indicadores não disponíveis recolhidos)';
+const VERSAO = '02/01 13:58 — 2.0 (Menu lateral: grupos recolhíveis)';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -2464,7 +2470,7 @@ function timeDesmOp(ev, eq){ if(desmTerc(ev)) return []; const f = ev.folgas || 
 function pessoasOp(ev, eq){ return [...new Set([...montadoresOp(ev, eq), ...timeDesmOp(ev, eq)])]; }
 function terceirizarDesm(id, ligar){
   const ev = eventos.find(e=>e.id===id); if(!ev) return;
-  if(ligar){ ev.descTerc = true; ev.timeD = null; }
+  if(ligar){ ev.descTerc = true; ev.timeD = null; ev.apD = ev.apD || {}; ev.apD.equipe = true; /* decisão explícita conta como aprovação */ }
   else { delete ev.descTerc; }
   agendarEscalaEv(id);
   salvar(); renderQuadro(); verEvento(id);
@@ -2487,6 +2493,9 @@ function blocoEquipeDesm(ev, eq){
       '<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Ninguém da casa fica escalado para os dias de desmontagem.</div>';
   }
   const sep = temTimeDesm(ev);
+  const botaoApEq = !aplicaAprovDesm(ev) ? '' : (desmAprovado(ev,'equipe')
+    ? ' <button class="mini" style="border-color:#0f8a4d;color:#0f8a4d" title="Tirar a aprovação — volta a mostrar A DEFINIR na TV" onclick="desaprovarDesm(\''+ev.id+'\',\'equipe\')">✅ equipe aprovada p/ desmontagem <small>(tirar)</small></button>'
+    : ' <button class="mini" style="border-color:#f0851e;color:#a85a12;font-weight:700" title="Sem aprovar, a desmontagem aparece como A DEFINIR na TV" onclick="aprovarDesm(\''+ev.id+'\',\'equipe\')">🤖 sugestão — ✅ aprovar equipe p/ desmontagem</button>');
   const cab = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px dashed var(--line)">'+
     '<b style="font-size:13px">📤 Equipe da desmontagem</b>'+
     '<span style="color:var(--muted);font-size:12px"><b style="color:var(--ink2)">'+fmtD(ev.desm)+(dia(ev.desm)!==dia(fimDesm(ev))?' a '+fmtD(fimDesm(ev)):'')+'</b></span>'+
@@ -2495,6 +2504,7 @@ function blocoEquipeDesm(ev, eq){
       ? '<button class="mini" onclick="separarTimeDesm(\''+ev.id+'\',false)">Desmontar com a equipe da montagem</button>'
       : '<button class="mini" onclick="separarTimeDesm(\''+ev.id+'\',true)">Usar equipe diferente</button>')+
     '<button class="mini" style="border-color:#6b5bb5;color:#6b5bb5" onclick="terceirizarDesm(\''+ev.id+'\',true)">🤝 Terceirizar desmontagem</button>'+
+    botaoApEq+
     '</div>';
   if(!sep)
     return cab + '<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Desmonta quem montou: <b style="color:var(--ink2)">'+(ev.semLider ? montadoresOp(ev, eq).length+' montador(es) (sem o líder)' : eq+' + '+montadoresOp(ev, eq).length+' montador(es)')+'</b>. Se a desmontagem for com outra equipe, clique em "Usar equipe diferente".</div>';
@@ -10217,7 +10227,7 @@ function criarManut(evId){
     equipe: g('mn-eq') || (pessoas.length ? (todosMontadores().find(t=>t.nome===pessoas[0])||{}).equipe || null : null),
     montOp: pessoas.length ? pessoas : null,
     semCaminhao: (document.getElementById('mn-cam')||{}).checked ? undefined : true,
-    estado: 'alinhamento', aprovado: false, permanece: false, itens: [],
+    estado: 'alinhamento', aprovado: false, permanece: false, itens: [], apDesm: true,
     hist: [{q: new Date().toISOString(), quem: 'Central', o: ['🔧 Card de manutenção criado a partir de ' + ev.nome + (pessoas.length ? ' — ' + pessoas.join(', ') : '')]}]
   });
   try{ marcarVisto(id); }catch(e){}
@@ -12173,6 +12183,9 @@ function verEventoCompleto(id){
           ? '<div style="font-size:12px;margin-top:5px"><button class="mini" onclick="abreDiasPessoa(\''+ev.id+'\',\''+String(produtorDo(ev)).replace(/'/g,"\\'")+'\')">📅 Dias do produtor no evento</button>'+
             (((ev.diasPessoa||{})[produtorDo(ev)]) ? ' <small style="color:#a86412;font-weight:700">📅 '+resumoDias(diasDe(ev, produtorDo(ev)))+'</small>' : '')+'</div>'
           : '<div style="font-size:12px;color:var(--muted);margin-top:5px">Sugerido pela IA. Aceite a sugestão do evento ou escolha acima para fixar.</div>')+
+        (aplicaAprovDesm(ev) ? '<div style="margin-top:6px">'+(desmAprovado(ev,'produtor')
+            ? '<button class="mini" style="border-color:#0f8a4d;color:#0f8a4d" title="Tirar a aprovação — volta a mostrar A DEFINIR na TV" onclick="desaprovarDesm(\''+ev.id+'\',\'produtor\')">✅ produtor aprovado p/ desmontagem <small>(tirar)</small></button>'
+            : '<button class="mini" style="border-color:#f0851e;color:#a85a12;font-weight:700" title="Sem aprovar, a desmontagem aparece como A DEFINIR na TV" onclick="aprovarDesm(\''+ev.id+'\',\'produtor\')">🤖 sugestão — ✅ aprovar produtor p/ desmontagem</button>')+'</div>' : '')+
         '</div>'+
       (ev.descricaoPipefy ? '<div style="grid-column:1/-1"><i>Escopo (Pipefy)</i><div style="font-size:12.5px;line-height:1.5;background:#f6f8fc;border:1px solid var(--line);border-radius:8px;padding:8px 10px">'+String(ev.descricaoPipefy).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div></div>' : '')+
       '<div><i>Nome do Responsável</i><input value="'+String(ev.respNome||'').replace(/"/g,'&quot;')+'" placeholder="quem responde no local" '+
@@ -15414,6 +15427,9 @@ function blocoFrota(ev, modo){
 /* bloco da desmontagem: fechado por padrão, abre quando os caminhões são outros */
 function blocoDesmontagem(ev){
   const separado = temFrotaDesm(ev);
+  const botaoApCam = !aplicaAprovDesm(ev) ? '' : (desmAprovado(ev,'caminhao')
+    ? ' <button class="mini" style="border-color:#0f8a4d;color:#0f8a4d" title="Tirar a aprovação — volta a mostrar A DEFINIR na TV" onclick="desaprovarDesm(\''+ev.id+'\',\'caminhao\')">✅ caminhão aprovado p/ desmontagem <small>(tirar)</small></button>'
+    : ' <button class="mini" style="border-color:#f0851e;color:#a85a12;font-weight:700" title="Sem aprovar, a desmontagem aparece como A DEFINIR na TV" onclick="aprovarDesm(\''+ev.id+'\',\'caminhao\')">🤖 sugestão — ✅ aprovar caminhão p/ desmontagem</button>');
   const cab = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">'+
     '<b style="font-size:13px">📤 Caminhões da desmontagem</b>'+
     '<span style="display:inline-flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap">👷 equipe sai <input type="time" value="'+((ev.hSaida||{}).desmEq||'')+'" style="border:1px solid '+((ev.hSaida||{}).desmEq?'#1c4fa0':'var(--line)')+';border-radius:6px;padding:3px 6px;font-size:11px'+((ev.hSaida||{}).desmEq?';color:#1c4fa0;font-weight:700':'')+'" title="Hora de saída da equipe na desmontagem (vazio = junto com o caminhão)" onchange="setSaidaManual(\''+ev.id+'\',\'desmEq\',this.value)"></span>'+
@@ -15422,6 +15438,7 @@ function blocoDesmontagem(ev){
     (separado
       ? '<button class="mini" onclick="separarFrotaDesm(\''+ev.id+'\',false)">Usar os mesmos da montagem</button>'
       : '<button class="mini" onclick="separarFrotaDesm(\''+ev.id+'\',true)">Usar caminhões diferentes</button>')+
+    botaoApCam+
     '</div>';
   if(!separado){
     const padraoD = dia(ev.desm) || '';
@@ -15619,7 +15636,7 @@ function salvarNovo(){
     evtFim: document.getElementById('f-evtf').value || null,
     desm, desmFim: document.getElementById('f-desmf').value || null,
     permanece: document.getElementById('f-perm').value==='sim',
-    estado:'backlog', aprovado:false, itens:[...itensNovos]
+    estado:'backlog', aprovado:false, itens:[...itensNovos], apDesm: true
   });
   try{ marcarVisto(eventos[eventos.length-1].id); }catch(e){}
   salvar(); renderQuadro(); fechar('ov-novo'); toast('Evento criado. A IA já montou a sugestão.');
@@ -16910,7 +16927,7 @@ function gravarLote(auto){
       desm:e.desm, desmFim:e.desmFim || null,
       permanece:e.permanece, fase:e.fase || null, respNome:e.respNome || null, respTel:e.respTel || null,
       esp: faseTerceirizada(e.fase) ? 'terceirizado' : null, equipe: faseTerceirizada(e.fase) ? EQUIPE_TERC : null,
-      estado: faseParaEstado(e.fase) || 'backlog', aprovado:false, itens:e.itens
+      estado: faseParaEstado(e.fase) || 'backlog', aprovado:false, itens:e.itens, apDesm: true
     });
   });
   try{ unirRepetidos(false); }catch(e){}   /* importou um card que já estava lá: une na hora */
@@ -20075,9 +20092,30 @@ function statusTV(hs, D, o){
   if(m >= sai - 60) return {cls:'agora', txt: m >= sai ? 'SAINDO' : 'SAI EM ' + (sai - m) + ' MIN'};
   return {cls:'', txt:'AGUARDANDO'};
 }
+/* 2.0 — aprovação separada para a desmontagem (equipe/produtor/caminhão):
+   eventos criados a partir de agora (ev.apDesm=true) exigem uma aprovação própria
+   da desmontagem — a IA continua sugerindo (normalmente a mesma equipe/produtor/
+   caminhão da montagem), mas só vira decisão (e só aparece na TV) depois de aprovar.
+   Eventos antigos (sem ev.apDesm) continuam no comportamento de sempre: a desmontagem
+   herda automaticamente o que foi decidido na montagem. */
+const aplicaAprovDesm = ev => !!(ev && ev.apDesm && ev.desm);
+function desmAprovado(ev, campo){ return !aplicaAprovDesm(ev) || !!(ev.apD && ev.apD[campo]); }
+function aprovarDesm(id, campo){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  ev.apD = ev.apD || {}; ev.apD[campo] = true;
+  salvar(); renderQuadro(); try{ renderTV(); }catch(e){} verEvento(id);
+  toast('✅ ' + ({equipe:'Equipe', produtor:'Produtor', caminhao:'Caminhão'}[campo]||campo) + ' da desmontagem aprovado — já aparece na TV.');
+}
+function desaprovarDesm(id, campo){
+  const ev = eventos.find(e=>e.id===id); if(!ev) return;
+  ev.apD = ev.apD || {}; ev.apD[campo] = false;
+  salvar(); renderQuadro(); try{ renderTV(); }catch(e){} verEvento(id);
+  toast('↺ Aprovação retirada — a desmontagem volta a mostrar A DEFINIR até aprovar de novo.');
+}
 /* caminhão decidido de verdade: escolhido no card, ou com motorista/dia/hora marcados na logística */
 function frotaDecidida(ev, fase){
   if(ev.semCaminhao) return true;
+  if(fase==='desm' && aplicaAprovDesm(ev)) return desmAprovado(ev,'caminhao');
   if(fase==='desm' && temFrotaDesm(ev) && ev.veiculosD && ev.veiculosD.length) return true;
   if(ev.veiculos && ev.veiculos.length) return true;
   const es = (fase==='desm' ? (ev.escalaD || []) : (ev.escala || []));
@@ -20085,7 +20123,7 @@ function frotaDecidida(ev, fase){
 }
 function cardTV(o, D){
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const eqDecidida = !!(o.ev.equipe || (o.ev.montOp && o.ev.montOp.length));
+  const eqDecidida = !!(o.ev.equipe || (o.ev.montOp && o.ev.montOp.length)) && (o.fase!=='desm' || desmAprovado(o.ev,'equipe'));
   const camDecidido = frotaDecidida(o.ev, o.fase);
   const hs = saidaDaOp(o, D);
   const cam = situacaoCaminhao(o, D);
@@ -20371,6 +20409,7 @@ function frentesTVbloco(o, D){
 }
 /* produtor do evento — aparece em todos os dias, igual à equipe */
 function produtorTV(o, curto){
+  if(o.fase==='desm' && !desmAprovado(o.ev,'produtor')) return '<div class="tv-lin"'+(curto?' style="font-size:13.5px;margin-top:4px"':'')+'>🎬 <b style="color:#ffd88a">A definir</b></div>';
   if(o.ev.produtor === SEM_PRODUTOR) return '';
   if(!o.ev.produtor) return '<div class="tv-lin"'+(curto?' style="font-size:13.5px;margin-top:4px"':'')+'>🎬 <b style="color:#ffd88a">A definir</b></div>';
   let L = []; try{ L = produtoresDo(o.ev); }catch(e){}
@@ -20902,6 +20941,42 @@ async function salvar(){
   };
   window.plToggleMobile = function(){ document.body.classList.add('pl-menu-open'); };
   window.plFecharMobile = function(){ document.body.classList.remove('pl-menu-open'); };
+
+  /* grupos do menu (VISÃO GERAL, PROGRAMAÇÃO...) recolhidos por padrão — só o
+     primeiro vem aberto; clicar no título abre/fecha; navegar para uma tela
+     dentro de um grupo fechado abre esse grupo sozinho. Lembra por aparelho. */
+  var plGrupos = [];
+  var plGrupoAberto = {};
+  (function(){
+    try{
+      var tits = Array.prototype.slice.call(document.querySelectorAll('#pl-sidebar .pl-group-tit'));
+      var salvo = {}; try{ salvo = JSON.parse(localStorage.getItem('cpl:plGrupos') || '{}'); }catch(e){}
+      tits.forEach(function(tit, gi){
+        tit.dataset.plG = gi;
+        var el = tit.nextElementSibling;
+        while(el && !el.classList.contains('pl-group-tit')){
+          el.dataset.plGbody = gi;
+          el = el.nextElementSibling;
+        }
+        plGrupos.push(tit);
+        plGrupoAberto[gi] = (salvo[gi] !== undefined) ? !!salvo[gi] : (gi === 0);
+        tit.addEventListener('click', function(){ plToggleGrupo(gi); });
+      });
+      plAplicarGrupos();
+    }catch(e){}
+  })();
+  function plAplicarGrupos(){
+    plGrupos.forEach(function(tit, gi){
+      var aberto = !!plGrupoAberto[gi];
+      tit.classList.toggle('pl-aberto', aberto);
+      document.querySelectorAll('#pl-sidebar .pl-nav[data-pl-gbody="'+gi+'"]').forEach(function(b){ b.classList.toggle('pl-g-aberto', aberto); });
+    });
+  }
+  function plSalvarGrupos(){ try{ localStorage.setItem('cpl:plGrupos', JSON.stringify(plGrupoAberto)); }catch(e){} }
+  window.plToggleGrupo = function(gi){
+    plGrupoAberto[gi] = !plGrupoAberto[gi];
+    plAplicarGrupos(); plSalvarGrupos();
+  };
 
   function plMarcarBotao(v){
     try{
