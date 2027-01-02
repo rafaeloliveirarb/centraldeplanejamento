@@ -185,6 +185,16 @@ body.escuro .base-lin span{background:#3a2e17;color:#f0cf8f}
 .kb-card small{color:var(--muted)}
 .kb-card .semcard{margin:6px 0 0;gap:4px}.kb-card .semcard .sdot{width:9px;height:9px;flex-basis:9px}.kb-card .semcard b{display:inline;font-size:11px;margin:0 0 0 3px}
 .kb-card select{margin-top:6px;width:100%;border:1px solid var(--line);border-radius:6px;padding:3px 5px;font:inherit;font-size:11px;color:var(--muted);background:var(--card)}
+/* "Eventos por fase" no celular: colunas lado a lado não cabem — empilha uma
+   embaixo da outra (largura total), e o seletor "mover para" vira a forma
+   natural de mudar de fase, já que arrastar não funciona bem no toque */
+@media (max-width:760px){
+  #ov-fases{padding:14px 6px}
+  #ov-fases .modal{border-radius:10px}
+  .kb{flex-direction:column;overflow-x:visible;gap:16px;min-height:0}
+  .kb-col{flex:1 1 auto;width:100%;min-height:auto}
+  .kb-card select{min-height:40px;font-size:15px}
+}
 #mapa-box{height:66vh;border-radius:10px;border:1px solid var(--line);background:#e9eef5}
 .mp-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin:8px 0;align-items:center}
 .lt-leg i{display:inline-block;width:18px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
@@ -1065,9 +1075,9 @@ body.pl-collapsed #pl-content{margin-left:var(--pl-sidebar-w-collapsed)}
       <h2 style="margin:0;font-size:15px">💰 Custo parcial por evento</h2>
       <div id="db-custo" style="margin-top:8px"></div>
     </div>
-    <div class="panel" style="margin-top:14px">
-      <h2 style="margin:0;font-size:15px">⛔ Indicadores não disponíveis nesta Central</h2>
-      <p class="sub" style="margin:4px 0 10px">Dependem de outro sistema — não são calculados nem estimados aqui.</p>
+    <details class="panel" style="margin-top:14px">
+      <summary style="cursor:pointer;font-weight:700;font-size:15px">⛔ Indicadores não disponíveis nesta Central <span style="font-weight:400;color:var(--muted);font-size:12px">(toque para ver)</span></summary>
+      <p class="sub" style="margin:8px 0 10px">Dependem de outro sistema — não são calculados nem estimados aqui.</p>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
         <div><b>OTIF</b> — depende da conferência física (Central de Conferência)</div>
         <div><b>Produtividade operacional</b> — depende da Central de Conferência e da Gestão de Serviços</div>
@@ -1075,7 +1085,7 @@ body.pl-collapsed #pl-content{margin-left:var(--pl-sidebar-w-collapsed)}
         <div><b>Devoluções</b> — depende da Central de Conferência</div>
         <div><b>Acuracidade de estoque</b> — depende do módulo de estoque da Central de Conferência</div>
       </div>
-    </div>
+    </details>
   </section>
 
   <section id="v-controlemat" class="hide">
@@ -2428,7 +2438,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '02/01 11:35 — 2.0 Etapa 5 (Controle de Materiais, administrativo)';
+const VERSAO = '02/01 11:49 — 2.0 (Dashboard: indicadores não disponíveis recolhidos)';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -20199,7 +20209,7 @@ function renderTV(){
   const listas = dias.map(D=>({D, r: listaTV(D)}));
   document.getElementById('tv-logo').innerHTML = CONFIG.logo ? '<img src="'+CONFIG.logo+'">' : '';
   const dt = new Date(HOJE+'T12:00');
-  document.getElementById('tv-tit').innerHTML = 'OPERAÇÕES EXTERNAS<small>'+dt.toLocaleDateString('pt-BR',{weekday:'long', day:'2-digit', month:'long'})+' · <span style="opacity:.7">versão '+VERSAO+'</span></small>';
+  document.getElementById('tv-tit').innerHTML = 'OPERAÇÕES EXTERNAS<small>'+dt.toLocaleDateString('pt-BR',{weekday:'long', day:'2-digit', month:'long'})+'</small>';
   const nS = r => r.ops.reduce((s,o)=>s + o.viagens.filter(x=>!x.jaLocal).length, 0);
   const vazio = txt => '<div class="tv-vazio">'+txt+'</div>';
   const guarda = [...document.querySelectorAll('#tv .tv-lista')].map(e2=>({pos:e2._pos, pausa:e2._pausa, volta:e2._volta, fez:e2._fez}));
@@ -20441,7 +20451,6 @@ function contagemTV(r){
   const livres = todos.filter(n2=>!trab.has(n2) && !folga.has(n2));
   const tt = l => l.join(', ').replace(/"/g,'&quot;');
   box.innerHTML = '<span>🚚 <b>'+cam.size+'</b>na rua</span>'+
-    '<span>👷 <b>'+eqs.size+'</b>equipe'+(eqs.size===1?'':'s')+' em campo</span>'+
     '<span title="'+tt(todos.filter(n2=>trab.has(n2)))+'">🧑‍🔧 <b>'+nTrab+'</b>trabalhando</span>'+
     (nFolga ? '<span title="'+tt(todos.filter(n2=>folga.has(n2) && !trab.has(n2)))+'">💤 <b>'+nFolga+'</b>de folga</span>' : '')+
     (pessBase.size?'<span title="'+tt([...pessBase])+'">🔧 <b>'+pessBase.size+'</b>na base</span>':'');
