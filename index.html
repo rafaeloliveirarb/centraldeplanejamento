@@ -638,10 +638,158 @@ details.lgbox[open] summary h3::before{content:'▾ '}
   #mot-chk .chk-b{flex:1;max-width:160px;padding:13px 10px!important}
 }
 .tv-urg{border:2px solid #ff5f52!important;background:rgba(192,57,43,.30)!important;animation:tvPulsa .9s ease 7}
+
+/* ================================================================
+   CENTRAL PLENART 2.0 — Etapa 1: casca visual (menu lateral)
+   Só camada visual/navegação. Nenhuma regra de negócio, tabela,
+   campo ou função de dados foi criada ou alterada aqui — os botões
+   abaixo chamam as MESMAS funções que já existiam.
+   ================================================================ */
+:root{
+  --pl-navy-1:#0e2140; --pl-navy-2:#15315e; --pl-orange:#f0851e;
+  --pl-sidebar-w:264px; --pl-sidebar-w-collapsed:72px;
+}
+/* a barra de abas e o menu de celular antigos ficam escondidos: o menu
+   lateral novo assume a navegação — nada foi apagado, só trocou de casa */
+#nav-cel, .tabbar#tabs{display:none!important}
+#pl-sidebar{
+  position:fixed; inset:0 auto 0 0; width:var(--pl-sidebar-w); z-index:200;
+  background:linear-gradient(180deg,var(--pl-navy-1) 0%,var(--pl-navy-2) 100%);
+  display:flex; flex-direction:column; overflow-y:auto; overflow-x:hidden;
+  transition:width .18s ease; font-size:13.5px;
+}
+#pl-sidebar::-webkit-scrollbar{width:6px}
+#pl-sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:3px}
+body.pl-collapsed #pl-sidebar{width:var(--pl-sidebar-w-collapsed)}
+.pl-brand{display:flex;align-items:center;gap:10px;padding:18px 16px;flex:0 0 auto;border-bottom:1px solid rgba(255,255,255,.1)}
+.pl-brand-dot{width:32px;height:32px;border-radius:9px;background:var(--pl-orange);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.pl-brand-txt{color:#fff;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden}
+.pl-brand-txt small{display:block;font-weight:500;font-size:10.5px;color:rgba(255,255,255,.55)}
+body.pl-collapsed .pl-brand-txt{display:none}
+#pl-toggle{margin-left:auto;background:rgba(255,255,255,.08);border:0;color:#fff;border-radius:8px;width:28px;height:28px;flex:0 0 auto;font-size:13px}
+body.pl-collapsed #pl-toggle{margin-left:0}
+.pl-search-wrap{padding:12px 14px;flex:0 0 auto}
+#pl-search{width:100%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;border-radius:9px;padding:9px 11px;font:inherit;font-size:13px}
+#pl-search::placeholder{color:rgba(255,255,255,.55)}
+body.pl-collapsed .pl-search-wrap{display:none}
+.pl-groups{flex:1 1 auto;padding:4px 10px 14px}
+.pl-group-tit{color:rgba(255,255,255,.4);font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:14px 10px 4px}
+body.pl-collapsed .pl-group-tit{display:none}
+.pl-nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:rgba(255,255,255,.82);padding:9px 10px;border-radius:8px;font:inherit;font-size:13.5px;white-space:nowrap}
+.pl-nav:hover{background:rgba(255,255,255,.08);color:#fff}
+.pl-nav.pl-on{background:rgba(240,133,30,.18);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 var(--pl-orange)}
+.pl-nav .pl-ic{flex:0 0 18px;text-align:center;font-size:15px}
+.pl-nav .pl-txt{overflow:hidden;text-overflow:ellipsis}
+body.pl-collapsed .pl-nav .pl-txt{display:none}
+body.pl-collapsed .pl-nav{justify-content:center}
+.pl-foot{padding:10px 14px 16px;flex:0 0 auto;border-top:1px solid rgba(255,255,255,.1)}
+body.pl-collapsed .pl-foot .pl-txt{display:none}
+#pl-mobile-toggle{display:none;position:fixed;top:14px;left:14px;z-index:220;background:var(--pl-navy-1);color:#fff;border:0;border-radius:9px;width:42px;height:42px;font-size:18px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#pl-backdrop{display:none;position:fixed;inset:0;background:rgba(10,18,36,.45);z-index:199}
+#pl-content{margin-left:var(--pl-sidebar-w);transition:margin-left .18s ease;min-height:100vh}
+body.pl-collapsed #pl-content{margin-left:var(--pl-sidebar-w-collapsed)}
+/* a .wrap antiga se centralizava na tela inteira; com o menu lateral fixo,
+   ela passa a se alinhar à esquerda do espaço que sobra (sem cortar nada) */
+#pl-content .wrap, #pl-content>div[style*="flex"]{margin-left:0;margin-right:auto}
+@media (max-width:900px){
+  #pl-sidebar{transform:translateX(-100%);width:var(--pl-sidebar-w)!important;transition:transform .2s ease}
+  body.pl-menu-open #pl-sidebar{transform:translateX(0)}
+  body.pl-menu-open #pl-backdrop{display:block}
+  #pl-content{margin-left:0!important}
+  #pl-mobile-toggle{display:block}
+  #pl-toggle{display:none}
+  .wrap{padding:0 14px 60px}
+  #nav-cel{margin-top:54px}
+}
 </style>
 </head>
 <body>
 
+<!-- ================================================================
+     CENTRAL PLENART 2.0 — Etapa 1: menu lateral (casca visual)
+     Cada botão chama a MESMA função que já existia na tela antiga.
+     Nada aqui cria, apaga ou muda dado, tabela ou integração.
+     ================================================================ -->
+<button id="pl-mobile-toggle" onclick="plToggleMobile()" title="Abrir menu" aria-label="Abrir menu">☰</button>
+<div id="pl-backdrop" onclick="plFecharMobile()"></div>
+<nav id="pl-sidebar" aria-label="Menu principal">
+  <div class="pl-brand">
+    <div class="pl-brand-dot">CP</div>
+    <div class="pl-brand-txt">Central Plenart<small>2.0</small></div>
+    <button id="pl-toggle" onclick="plToggleCollapse()" title="Recolher/expandir menu">⟨⟩</button>
+  </div>
+  <div class="pl-search-wrap">
+    <input id="pl-search" placeholder="🔎 Buscar evento, placa, nome…" oninput="plBuscaTopo(this.value)">
+  </div>
+  <div class="pl-groups">
+
+    <div class="pl-group-tit">Visão geral</div>
+    <button class="pl-nav" data-pl-view="dashboard" onclick="plGo('dashboard',this)"><span class="pl-ic">📊</span><span class="pl-txt">Dashboard Gerencial</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirHoje')"><span class="pl-ic">🔔</span><span class="pl-txt">Operações de hoje</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirAmanha')"><span class="pl-ic">🌙</span><span class="pl-txt">O que sai amanhã</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirMeuDia')"><span class="pl-ic">🙋</span><span class="pl-txt">Meu dia</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirPico')"><span class="pl-ic">📈</span><span class="pl-txt">Previsão de pico</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirSemana')"><span class="pl-ic">📊</span><span class="pl-txt">Resumo da semana</span></button>
+    <button class="pl-nav" onclick="plAcao('whatsDoDia')"><span class="pl-ic">📲</span><span class="pl-txt">WhatsApp dos líderes (hoje)</span></button>
+    <button class="pl-nav" onclick="plAcao('escolherTV')"><span class="pl-ic">📺</span><span class="pl-txt">TV / Operações externas</span></button>
+
+    <div class="pl-group-tit">Programação</div>
+    <button class="pl-nav" data-pl-view="quadro" onclick="plGo('quadro',this)"><span class="pl-ic">📋</span><span class="pl-txt">Quadro</span></button>
+    <button class="pl-nav" data-pl-view="centralops" onclick="plGo('centralops',this)"><span class="pl-ic">🧭</span><span class="pl-txt">Central de Operações</span></button>
+    <button class="pl-nav" data-pl-view="calendario" onclick="plGo('calendario',this)"><span class="pl-ic">📅</span><span class="pl-txt">Calendário</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirLinha')"><span class="pl-ic">🗓</span><span class="pl-txt">Linha do tempo</span></button>
+    <button class="pl-nav" data-pl-view="jcamilo" onclick="plGo('jcamilo',this)"><span class="pl-ic">🗂</span><span class="pl-txt">Quadro J. Camilo</span></button>
+
+    <div class="pl-group-tit">Eventos</div>
+    <button class="pl-nav" onclick="plAcao('abrirNovo')"><span class="pl-ic">➕</span><span class="pl-txt">Novo evento</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirPorFase')"><span class="pl-ic">🗂</span><span class="pl-txt">Eventos por fase</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirMapa')"><span class="pl-ic">🗺</span><span class="pl-txt">Mapa dos eventos</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirBuscaEstr')"><span class="pl-ic">🔎</span><span class="pl-txt">Onde está a estrutura</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirLixeira')"><span class="pl-ic">🗑</span><span class="pl-txt">Lixeira</span></button>
+
+    <div class="pl-group-tit">Equipes</div>
+    <button class="pl-nav" data-pl-view="equipes" onclick="plGo('equipes',this)"><span class="pl-ic">👷</span><span class="pl-txt">Equipes e motoristas</span></button>
+    <button class="pl-nav" data-pl-view="carga" onclick="plGo('carga',this)"><span class="pl-ic">⚖</span><span class="pl-txt">Carga das equipes</span></button>
+    <button class="pl-nav" data-pl-view="produtores" onclick="plGo('produtores',this)"><span class="pl-ic">🎬</span><span class="pl-txt">Produtores</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirJornada')"><span class="pl-ic">😴</span><span class="pl-txt">Jornada (folgas, dias, km)</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirTerc')"><span class="pl-ic">🤝</span><span class="pl-txt">Terceirizados do mês</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirSetor')"><span class="pl-ic">👤</span><span class="pl-txt">Por setor</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirBase')"><span class="pl-ic">🏠</span><span class="pl-txt">Serviço na base</span></button>
+
+    <div class="pl-group-tit">Frota</div>
+    <button class="pl-nav" data-pl-view="logistica" onclick="plGo('logistica',this)"><span class="pl-ic">🚚</span><span class="pl-txt">Painel Logística</span></button>
+    <button class="pl-nav" data-pl-view="veiculos" onclick="plGo('veiculos',this)"><span class="pl-ic">🚚</span><span class="pl-txt">Caminhões</span></button>
+    <button class="pl-nav" data-pl-view="operacoes" onclick="plGo('operacoes',this)"><span class="pl-ic">🔧</span><span class="pl-txt">Operações (montagem/desmontagem)</span></button>
+
+    <div class="pl-group-tit">Materiais</div>
+    <button class="pl-nav" data-pl-view="materiais" onclick="plGo('materiais',this)"><span class="pl-ic">📦</span><span class="pl-txt">Catálogo de materiais</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirProdutoJC')"><span class="pl-ic">➕</span><span class="pl-txt">Cadastrar produto do setor</span></button>
+
+    <div class="pl-group-tit">Pendências</div>
+    <button class="pl-nav" onclick="plAcao('abrirPendencias')"><span class="pl-ic">🚨</span><span class="pl-txt">Central de pendências</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirSemaforo')"><span class="pl-ic">🚦</span><span class="pl-txt">Pode vender?</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirRisco')"><span class="pl-ic">⚠️</span><span class="pl-txt">Eventos em risco</span></button>
+    <button class="pl-nav" data-pl-view="conflitos" onclick="plGo('conflitos',this)"><span class="pl-ic">🧭</span><span class="pl-txt">Gestão de Conflitos</span></button>
+    <button class="pl-nav" data-pl-view="controlemat" onclick="plGo('controlemat',this)"><span class="pl-ic">📦</span><span class="pl-txt">Controle de Materiais</span></button>
+
+    <div class="pl-group-tit">Indicadores e relatórios</div>
+    <button class="pl-nav" onclick="plAcao('relatorioOps')"><span class="pl-ic">🖨</span><span class="pl-txt">Relatório de operações</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirDiarias')"><span class="pl-ic">🧾</span><span class="pl-txt">Fechamento de diárias</span></button>
+
+    <div class="pl-group-tit">Ferramentas avançadas</div>
+    <button class="pl-nav" onclick="plAcao('abrirLote')"><span class="pl-ic">📥</span><span class="pl-txt">Importar planilha / XML</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirPuxarCard')"><span class="pl-ic">📥</span><span class="pl-txt">Puxar card do Pipefy</span></button>
+    <button class="pl-nav" onclick="plAcao('exportarBackup')"><span class="pl-ic">💾</span><span class="pl-txt">Backup (baixar)</span></button>
+    <button class="pl-nav" onclick="plAcao('abrirDiagNuvem')"><span class="pl-ic">☁️</span><span class="pl-txt">Diagnóstico da nuvem</span></button>
+
+    <div class="pl-group-tit">Configurações</div>
+    <button class="pl-nav" data-pl-view="integracoes" onclick="plGo('integracoes',this)"><span class="pl-ic">🔗</span><span class="pl-txt">Integrações e cadastros</span></button>
+    <button class="pl-nav" onclick="plAcao('toggleEscuro')"><span class="pl-ic">🌙</span><span class="pl-txt">Modo escuro (este aparelho)</span></button>
+  </div>
+  <div class="pl-foot"><span class="pl-txt" id="versao-sidebar" style="color:rgba(255,255,255,.4);font-size:11px"></span></div>
+</nav>
+
+<div id="pl-content">
 <nav id="nav-cel">
   <button onclick="irPara('quadro')"><span>📋</span>Quadro</button>
   <button onclick="irPara('logistica')"><span>🚚</span>Logística</button>
@@ -873,6 +1021,116 @@ details.lgbox[open] summary h3::before{content:'▾ '}
     </div>
   </section>
 
+  <!-- ============ GESTÃO DE CONFLITOS (Etapa 3 — somente leitura) ============ -->
+  <section id="v-dashboard" class="hide">
+    <div class="panel" style="margin-bottom:14px">
+      <h2 style="margin:0">📊 Dashboard Gerencial</h2>
+      <p class="sub" style="margin:4px 0 0">Indicadores logísticos a partir dos dados já lançados na Central. <b>Somente leitura</b> — nada aqui grava, edita ou apaga dado nenhum.</p>
+      <div class="alert amber" style="margin-top:10px;font-size:12.5px">ℹ️ Alguns indicadores clássicos de logística (OTIF, produtividade, avarias/perdas, devoluções, acuracidade de estoque) dependem de dados que não existem nesta Central — moram na Central de Conferência, na Escala de Motoristas/Frota ou no Pipefy. Eles aparecem abaixo sinalizados como "não disponível aqui", nunca com um número estimado.</div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <div><label style="font-size:11px;color:var(--muted)">Período</label><br>
+          <select id="db-preset" onchange="renderDashboardGerencial()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit">
+            <option value="hoje">Hoje</option><option value="semana" selected>Próximos 7 dias</option><option value="mes">Próximos 30 dias</option><option value="custom">Personalizado</option>
+          </select>
+        </div>
+        <div id="db-custom" style="display:none;gap:8px">
+          <div><label style="font-size:11px;color:var(--muted)">De</label><br><input type="date" id="db-ini" onchange="renderDashboardGerencial()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit"></div>
+          <div><label style="font-size:11px;color:var(--muted)">Até</label><br><input type="date" id="db-fim" onchange="renderDashboardGerencial()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit"></div>
+        </div>
+        <button class="mini" onclick="exportarDashboardExcel()">⬇️ Exportar Excel</button>
+        <button class="mini" onclick="imprimirDashboard()">🖨️ Exportar PDF</button>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <div id="db-cards" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <h2 style="margin:0;font-size:15px">🚚 Ocupação da frota</h2>
+      <p class="sub" style="margin:4px 0 10px">% de dias ocupados no período, por veículo.</p>
+      <div id="db-ocupacao" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      <div class="panel" style="flex:1;min-width:280px">
+        <h2 style="margin:0;font-size:15px">✅ Cumprimento da programação</h2>
+        <div id="db-cumprimento" style="margin-top:8px"></div>
+      </div>
+      <div class="panel" style="flex:1;min-width:280px">
+        <h2 style="margin:0;font-size:15px">⏱️ Lead time (antecedência de planejamento)</h2>
+        <div id="db-leadtime" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h2 style="margin:0;font-size:15px">💰 Custo parcial por evento</h2>
+      <div id="db-custo" style="margin-top:8px"></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h2 style="margin:0;font-size:15px">⛔ Indicadores não disponíveis nesta Central</h2>
+      <p class="sub" style="margin:4px 0 10px">Dependem de outro sistema — não são calculados nem estimados aqui.</p>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+        <div><b>OTIF</b> — depende da conferência física (Central de Conferência)</div>
+        <div><b>Produtividade operacional</b> — depende da Central de Conferência e da Gestão de Serviços</div>
+        <div><b>Avarias e perdas</b> — depende da triagem da Central de Conferência</div>
+        <div><b>Devoluções</b> — depende da Central de Conferência</div>
+        <div><b>Acuracidade de estoque</b> — depende do módulo de estoque da Central de Conferência</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-controlemat" class="hide">
+    <div class="panel" style="margin-bottom:14px">
+      <h2 style="margin:0">📦 Controle de Materiais</h2>
+      <p class="sub" style="margin:4px 0 0">Visão cruzada de pendências, divergências e avarias lançadas na conferência administrativa de cada evento.</p>
+      <div class="alert amber" style="margin-top:10px;font-size:12.5px">ℹ️ Registro administrativo da Central de Planejamento — <b>não substitui a conferência oficial</b> da Central de Conferência (saída às cegas, carregamento por caminhão, triagem de avaria e retorno físico continuam por lá). Lançamento item a item, feito por quem você escolher na tela de cada evento.</div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <div id="cm-cards" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <div><label style="font-size:11px;color:var(--muted)">De</label><br><input type="date" id="cm-ini" onchange="renderControleMateriais()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit"></div>
+        <div><label style="font-size:11px;color:var(--muted)">Até</label><br><input type="date" id="cm-fim" onchange="renderControleMateriais()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit"></div>
+        <div style="flex:1;min-width:160px"><label style="font-size:11px;color:var(--muted)">Evento ou material</label><br><input id="cm-q" oninput="renderControleMateriais()" placeholder="buscar…" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit"></div>
+        <div><label style="font-size:11px;color:var(--muted)">Situação</label><br><select id="cm-status" onchange="renderControleMateriais()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit">
+          <option value="">Todas</option><option value="avariado">Avaria</option><option value="divergente">Divergência</option><option value="pendente">Pendente</option><option value="em-aberto">Em aberto</option></select></div>
+        <button class="mini" onclick="document.getElementById('cm-ini').value='';document.getElementById('cm-fim').value='';document.getElementById('cm-q').value='';document.getElementById('cm-status').value='';renderControleMateriais()">Limpar filtros</button>
+      </div>
+    </div>
+    <div class="panel"><div id="cm-lista"></div></div>
+  </section>
+
+  <div class="overlay" id="ov-confmat" onclick="if(event.target===this)fechar('ov-confmat')">
+    <div class="modal" style="max-width:980px">
+      <header><div><h2 id="cm-modal-tit">📦 Conferência de materiais</h2><div class="os">previsto × separado × carregado × devolvido × avaria — registro administrativo</div></div><button class="x" onclick="fechar('ov-confmat')">✕</button></header>
+      <div class="mbody"><div id="cm-modal-body"></div></div>
+    </div>
+  </div>
+
+  <section id="v-conflitos" class="hide">
+    <div class="panel" style="margin-bottom:14px">
+      <h2 style="margin:0">🧭 Gestão de Conflitos</h2>
+      <p class="sub" style="margin:4px 0 0">Reúne, num só lugar, os conflitos que a Central já identifica hoje (equipe, frota, motorista, cronograma) e uma checagem nova de materiais/estruturas com o mesmo nome em eventos que se cruzam no tempo. <b>Somente leitura nesta versão</b> — nada aqui grava, edita ou apaga dado nenhum.</p>
+      <div class="alert amber" style="margin-top:10px;font-size:12.5px">ℹ️ Disponibilidade formal de materiais/estruturas em estoque e de motoristas (folga/férias/5x2) ainda <b>não é verificada</b> nesta versão — depende de outros sistemas (Central de Conferência e Escala de Motoristas). Acompanhamento de situação (pendente/em análise/resolvido) também fica para uma versão futura.</div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <div id="cf-cards" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+    </div>
+    <div class="panel" style="margin-bottom:14px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <div><label style="font-size:11px;color:var(--muted)">De</label><br><input type="date" id="cf-ini" onchange="renderConflitos()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit"></div>
+        <div><label style="font-size:11px;color:var(--muted)">Até</label><br><input type="date" id="cf-fim" onchange="renderConflitos()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit"></div>
+        <div style="flex:1;min-width:160px"><label style="font-size:11px;color:var(--muted)">Evento, equipe, motorista, veículo ou material</label><br><input id="cf-q" oninput="renderConflitos()" placeholder="buscar…" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit"></div>
+        <div><label style="font-size:11px;color:var(--muted)">Categoria</label><br><select id="cf-categoria" onchange="renderConflitos()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit">
+          <option value="">Todas</option><option value="equipes">Equipes</option><option value="frota">Frota</option><option value="materiais">Materiais</option><option value="estruturas">Estruturas</option><option value="cronograma">Cronograma</option><option value="dados">Dado incompleto</option><option value="producao">Produção</option></select></div>
+        <div><label style="font-size:11px;color:var(--muted)">Nível</label><br><select id="cf-nivel" onchange="renderConflitos()" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit">
+          <option value="">Todos</option><option value="critico">🔴 Crítico</option><option value="atencao">🟡 Atenção</option><option value="informativo">⚪ Informativo</option></select></div>
+        <button class="mini" onclick="document.getElementById('cf-ini').value='';document.getElementById('cf-fim').value='';document.getElementById('cf-q').value='';document.getElementById('cf-categoria').value='';document.getElementById('cf-nivel').value='';renderConflitos()">Limpar filtros</button>
+      </div>
+    </div>
+    <div class="panel"><div id="cf-lista"></div></div>
+  </section>
+
   <!-- ============ INTEGRAÇÕES ============ -->
   <section id="v-integracoes" class="hide">
     <div class="panel" style="margin-bottom:18px">
@@ -1058,6 +1316,7 @@ details.lgbox[open] summary h3::before{content:'▾ '}
   </section>
 
 </div>
+</div><!-- /#pl-content -->
 
 <!-- ============ MODAL DO EVENTO ============ -->
 <div class="overlay" id="ov-ev" onclick="if(event.target===this)fechar('ov-ev')">
@@ -2169,7 +2428,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '30/12 11:35';
+const VERSAO = '02/01 11:35 — 2.0 Etapa 5 (Controle de Materiais, administrativo)';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -3418,7 +3677,7 @@ function analisar(ev, ag){
     const oc = ocupante(ag,'eq','Jailson',dEq,ev.id);
     if(oc && (!ev.equipe || ev.equipe === 'Jailson')){
       r.equipeConflito = true;
-      r.conflitos.push({msg:'A equipe Jailson já está no evento "' + nomeDo(oc.id) + '" em ' + fmtD(oc.dia) + ', que é data de montagem ou desmontagem deste.', ev:oc.id, dica:'Negocie a data com o produtor, desdobre a equipe ou troque a equipe manualmente assumindo o risco do material.'});
+      r.conflitos.push({msg:'A equipe Jailson já está no evento "' + nomeDo(oc.id) + '" em ' + fmtD(oc.dia) + ', que é data de montagem ou desmontagem deste.', ev:oc.id, dica:'Negocie a data com o produtor, desdobre a equipe ou troque a equipe manualmente assumindo o risco do material.', categoria:'equipes', tipo:'equipe-jailson-ocupada', confirmado: ev.equipe === 'Jailson'});
     }
   } else {
     const cand = equipes.filter(e=>!e.jailson).map(e=>e.nome);
@@ -3438,7 +3697,7 @@ function analisar(ev, ag){
       if(!ev.equipe){
         r.equipeConflito = true;
         const oc = ocupante(ag,'eq',cand[0],dEq,ev.id);
-        r.conflitos.push({msg:cand.join(', ') + ' estão comprometidas na montagem ou na desmontagem' + (oc ? ' — ' + cand[0] + ' está no evento "' + nomeDo(oc.id) + '" em ' + fmtD(oc.dia) : '') + '.', ev:oc?oc.id:null, dica:'Antecipe a montagem em um dia ou libere uma equipe encerrando outra desmontagem mais cedo.'});
+        r.conflitos.push({msg:cand.join(', ') + ' estão comprometidas na montagem ou na desmontagem' + (oc ? ' — ' + cand[0] + ' está no evento "' + nomeDo(oc.id) + '" em ' + fmtD(oc.dia) : '') + '.', ev:oc?oc.id:null, dica:'Antecipe a montagem em um dia ou libere uma equipe encerrando outra desmontagem mais cedo.', categoria:'equipes', tipo:'sem-equipe-disponivel', confirmado:false});
       }
       r.just.equipe = 'Todas as equipes compatíveis estão ocupadas nas datas. É preciso remanejar datas ou dividir a operação.';
     }
@@ -3504,15 +3763,15 @@ function analisar(ev, ag){
     r.just.veiculo = 'A carga de ' + num(c.vol) + ' m³ e ' + num(c.peso) + ' kg não cabe em um veículo só. A combinação mais enxuta que fecha a conta é ' + desc + ' (' + f.ids.length + ' veículos, ' + num(f.vol) + ' m³ e ' + num(f.peso) + ' kg, já com a folga de 15%) — menos caminhões e menos capacidade ociosa para reduzir o custo.' + notaDist + notaCarreta;
   } else {
     r.veiculoConflito = true;
-    r.conflitos.push({msg:'A frota livre nas datas soma ' + num(f.vol) + ' m³ e não cobre os ' + num(c.volF) + ' m³ necessários.', dica:'Contrate um agregado, programe duas viagens do mesmo veículo ou revise as quantidades de material.'});
+    r.conflitos.push({msg:'A frota livre nas datas soma ' + num(f.vol) + ' m³ e não cobre os ' + num(c.volF) + ' m³ necessários.', dica:'Contrate um agregado, programe duas viagens do mesmo veículo ou revise as quantidades de material.', categoria:'frota', tipo:'frota-insuficiente-volume', confirmado: !!(ev.veiculos && ev.veiculos.length)});
     r.just.veiculo = 'Carga de ' + num(c.vol) + ' m³ e ' + num(c.peso) + ' kg contra ' + num(f.vol) + ' m³ disponíveis no período.';
   }
 
   /* 7 — pendências de motorista */
   const semMot = esc.filter(e=>!e.motorista);
   const semCarreta = semMot.filter(e=>e.carreta).length;
-  if(semCarreta) r.conflitos.push({msg:'A operação pede ' + semCarreta + ' carreta(s) e nem Jesse nem Geovane estão livres nas datas de viagem.', dica:'Escalone as saídas, negocie a data com o produtor ou habilite outro motorista para carreta no cadastro.'});
-  if(semMot.length - semCarreta) r.conflitos.push({msg:(semMot.length - semCarreta) + ' veículo(s) da operação estão sem motorista livre nas datas de viagem.', dica:'Escalone as saídas, use um agregado ou libere alguém da frota própria em outro evento.'});
+  if(semCarreta) r.conflitos.push({msg:'A operação pede ' + semCarreta + ' carreta(s) e nem Jesse nem Geovane estão livres nas datas de viagem.', dica:'Escalone as saídas, negocie a data com o produtor ou habilite outro motorista para carreta no cadastro.', categoria:'frota', tipo:'sem-carreta-livre', confirmado: !!(ev.veiculos && ev.veiculos.length)});
+  if(semMot.length - semCarreta) r.conflitos.push({msg:(semMot.length - semCarreta) + ' veículo(s) da operação estão sem motorista livre nas datas de viagem.', dica:'Escalone as saídas, use um agregado ou libere alguém da frota própria em outro evento.', categoria:'frota', tipo:'sem-motorista-livre', confirmado: !!(ev.veiculos && ev.veiculos.length)});
 
   const semPeso = (ev.itens||[]).filter(i => { const m = catalogo.find(c=>c.nome===i.nome); return !m || m.pendente || (!m.peso && !m.vol); }).map(i=>i.nome);
   /* veículo em manutenção preso na operação
@@ -3537,7 +3796,7 @@ function analisar(ev, ag){
         const vv = veiculos.find(x=>x.id===t.v) || {tipo:'Caminhão', placa:t.v};
         const ateO = pd.length && pres.some(d=>pd.includes(d)) ? ficaAteD(o, t.v) : ficaAte(o, t.v);
         r.conflitos.push({msg:'O caminhão ' + vv.tipo + ' ' + vv.placa + ' fica parado no local do evento "' + o.nome + '" até ' + fmtD(ateO).slice(0,5) + ' — não está livre em ' + pres.map(d=>fmtD(d).slice(0,5)).join(', ') + '.', ev:o.id,
-          dica:'Troque o caminhão desta operação, ou no outro evento marque para ele voltar antes ("Fica no local").'});
+          dica:'Troque o caminhão desta operação, ou no outro evento marque para ele voltar antes ("Fica no local").', categoria:'frota', tipo:'veiculo-preso-outro-evento', confirmado:true});
       });
     });
     /* motorista escalado aqui que ficou junto com o caminhão no local de outro evento */
@@ -3554,21 +3813,21 @@ function analisar(ev, ag){
           const pres = xFica(o, g.v, fz).filter(d=>t.dias.includes(d) && d !== ini0); if(!pres.length) return;
           ja.add('m'+t.m+o.id);
           r.conflitos.push({msg:'O motorista ' + t.m + ' ficou junto com o caminhão no local do evento "' + o.nome + '" até ' + fmtD(fz === 'desm' ? ficaAteD(o, g.v) : ficaAte(o, g.v)).slice(0,5) + ' — não está livre em ' + pres.map(d=>fmtD(d).slice(0,5)).join(', ') + '.', ev:o.id,
-            dica:'Escale outro motorista para esta viagem, ou no outro evento desmarque "motorista fica junto".'});
+            dica:'Escale outro motorista para esta viagem, ou no outro evento desmarque "motorista fica junto".', categoria:'frota', tipo:'motorista-junto-outro-evento', confirmado:true});
         }));
       });
     });
   }catch(e){}
   if(emManut.length)
     r.conflitos.push({msg: emManut.map(v=>v.tipo+' '+v.placa).join(' e ') + ' está em manutenção e segue alocado nesta operação.',
-      dica:'Troque por outro veículo no bloco de caminhões, ou tire o veículo da manutenção na aba Veículos.'});
+      dica:'Troque por outro veículo no bloco de caminhões, ou tire o veículo da manutenção na aba Veículos.', categoria:'frota', tipo:'veiculo-manutencao', confirmado: !!(ev.veiculos && ev.veiculos.length)});
 
   /* ficha do local: caminhão maior do que o local aceita */
   { const f = fichaLocal(ev), lim = f ? +f.maxC : 0;
     if(lim){
       const grandes = frTodas.map(id=>veiculos.find(v=>v.id===id)).filter(v=>v && (+v.c||0) > lim);
       if(grandes.length) r.conflitos.push({msg:[...new Set(grandes.map(v=>v.tipo+' '+v.placa))].join(' e ') + ' não entra no local — a ficha do local diz: ' + rotuloAcesso(lim) + '.',
-        dica:'Troque por um veículo menor no bloco de caminhões, ou corrija a ficha do local se o acesso mudou.'});
+        dica:'Troque por um veículo menor no bloco de caminhões, ou corrija a ficha do local se o acesso mudou.', categoria:'frota', tipo:'veiculo-acesso-local', confirmado: !!(ev.veiculos && ev.veiculos.length)});
     }
   }
   /* a maior peça precisa caber no comprimento de algum caminhão da operação */
@@ -3576,7 +3835,7 @@ function analisar(ev, ag){
     const maxC = Math.max(0, ...frTodas.map(id=>{const v=veiculos.find(x=>x.id===id); return v ? (+v.c||0) : 0;}));
     if(maxC && maxC < c.maiorPeca)
       r.conflitos.push({msg:'A maior peça do material ('+c.itemMaior+', '+num(c.maiorPeca)+' m) não cabe em nenhum caminhão da operação — o maior tem '+num(maxC)+' m de carroceria.',
-        dica:'Inclua um veículo mais comprido (carreta) ou reveja o material.'});
+        dica:'Inclua um veículo mais comprido (carreta) ou reveja o material.', categoria:'materiais', tipo:'peca-nao-cabe', confirmado: !!(ev.veiculos && ev.veiculos.length)});
   }
 
   /* a equipe ESCALADA está em outro evento nas mesmas datas + montador em dois lugares */
@@ -3588,7 +3847,7 @@ function analisar(ev, ag){
       if(comuns.length){ ocE = {id:o.id, dia:comuns[0]}; break; }
     }
     if(!ocE){ const v = ocupante(ag,'eq',ev.equipe,dEq,ev.id); if(v && /^(folga:|base:)/.test(String(v.id))) ocE = v; }
-    if(ocE) r.conflitos.push({msg:'A equipe ' + ev.equipe + ' (escalada neste evento) também está em "' + nomeDo(ocE.id) + '" em ' + fmtD(ocE.dia) + '.', ev: String(ocE.id).startsWith('folga:') || String(ocE.id).startsWith('base:') ? null : ocE.id, dica:'Troque a equipe de um dos dois, ajuste as datas ou desdobre a equipe entre eles.'});
+    if(ocE) r.conflitos.push({msg:'A equipe ' + ev.equipe + ' (escalada neste evento) também está em "' + nomeDo(ocE.id) + '" em ' + fmtD(ocE.dia) + '.', ev: String(ocE.id).startsWith('folga:') || String(ocE.id).startsWith('base:') ? null : ocE.id, dica:'Troque a equipe de um dos dois, ajuste as datas ou desdobre a equipe entre eles.', categoria:'equipes', tipo:'equipe-duplicada-confirmada', confirmado:true});
     let repetidos = [];
     pessoasOp(ev, ev.equipe).forEach(m=>{
       const oc = ocupante(ag,'mt', m, diasDe(ev, m), ev.id);
@@ -3612,12 +3871,13 @@ function analisar(ev, ag){
       r.conflitos.push({
         msg: repetidos.length + ' montador(es) escalado(s) em dois lugares no mesmo dia: ' + lista + '.',
         ev: repetidos[0].ev,
-        dica: 'Troque esse montador por outro no bloco da equipe, ou ajuste as datas de um dos eventos.'
+        dica: 'Troque esse montador por outro no bloco da equipe, ou ajuste as datas de um dos eventos.',
+        categoria:'equipes', tipo:'pessoa-duplicada-confirmada', confirmado:true
       });
     }
   }
 
-  if(semPeso.length) r.conflitos.push({msg:'Sem peso e volume cadastrados para ' + semPeso.slice(0,3).join(', ') + '. A carga estimada está incompleta e o caminhão sugerido pode ficar pequeno.', dica:'Preencha os valores na aba Materiais.'});
+  if(semPeso.length) r.conflitos.push({msg:'Sem peso e volume cadastrados para ' + semPeso.slice(0,3).join(', ') + '. A carga estimada está incompleta e o caminhão sugerido pode ficar pequeno.', dica:'Preencha os valores na aba Materiais.', categoria:'materiais', tipo:'sem-peso-volume', confirmado:null});
 
   r.just.disp = r.conflitos.length
     ? 'Há pendência de disponibilidade. Resolva o alerta acima antes de aceitar.'
@@ -11864,7 +12124,8 @@ function verEventoCompleto(id){
       '<button class="mini so-aberto" style="font-weight:600" onclick="abrirCrono(\''+ev.id+'\')">📋 Cronograma de montagem</button>'+
       '<button class="mini so-aberto" style="font-weight:600" onclick="abrirOS(\''+ev.id+'\')" title="Cole o texto da OS e a lista de material entra sozinha, casada com o catálogo">📄 Ler material da OS</button>'+
       '<button class="mini so-aberto" style="font-weight:600" onclick="abrirImpQuant(\''+ev.id+'\')" title="Cole o Total de peças que sai do quantificador — os itens entram no evento com o mesmo nome, e nomes iguais somam">📥 Colar da quantificação</button>'+
-      '<button class="mini so-aberto" style="font-weight:600" onclick="imprimirChecklist(\''+ev.id+'\')" title="Imprime o checklist separado em NOSSO e TERCEIRIZADO">🖨 Imprimir</button>'+secResumo(ev,'checklist')+'</h4>'+
+      '<button class="mini so-aberto" style="font-weight:600" onclick="imprimirChecklist(\''+ev.id+'\')" title="Imprime o checklist separado em NOSSO e TERCEIRIZADO">🖨 Imprimir</button>'+
+      '<button class="mini so-aberto" style="font-weight:600" onclick="abrirConfMateriais(\''+ev.id+'\')" title="Registro administrativo de separado/carregado/devolvido/avaria — não substitui a conferência oficial da Central de Conferência">📦 Conferência de materiais</button>'+secResumo(ev,'checklist')+'</h4>'+
       '<div class="rolar"><table><thead><tr><th>Material</th><th>Qtd</th><th>Peso</th><th>Volume</th><th></th></tr></thead><tbody>'+itens+'</tbody></table></div>'+
       '<div class="tot"><div><i>Peso total</i><b>'+num(c.peso)+' kg</b></div>'+
       '<div><i>Volume total</i><b>'+num(c.vol)+' m³</b></div>'+
@@ -11955,7 +12216,7 @@ function virarDia(){
   return true;
 }
 if(typeof setInterval === 'function' && typeof window !== 'undefined') setInterval(()=>{ try{ virarDia(); }catch(e){} }, 60000);
-function limparSecCache(){ SEC_CACHE = new Map(); EMENDAS = null; OCUP_CACHE = {}; SEGUIDOS = null; DIAS_PESSOA = null; CONF_PESSOAS = null; CAM_RUA = null; PREV_CACHE = null; }
+function limparSecCache(){ SEC_CACHE = new Map(); EMENDAS = null; OCUP_CACHE = {}; SEGUIDOS = null; DIAS_PESSOA = null; CONF_PESSOAS = null; CAM_RUA = null; PREV_CACHE = null; CONF_RECURSO = null; CONF_FROTA_ID = null; }
 /* seções do evento dobradas: abre só o que vai mexer */
 let SEC_AB = new Set(), SEC_EV = null;
 function secCl(k){ return SEC_AB.has(k) ? '' : ' fechada'; }
@@ -12848,6 +13109,531 @@ function calcEmendas(){
   return out;
 }
 function emendasDe(ev){ if(!EMENDAS) EMENDAS = calcEmendas(); return EMENDAS[ev.id] || []; }
+
+/* ============================================================================
+   GESTÃO DE CONFLITOS (Etapa 3) — SOMENTE LEITURA.
+   Não recalcula nada: só lê plano()/conflitosPessoas()/calcEmendas()/seguidos()/
+   secoesStatusCalc(), que já existem e já são mantidos atualizados pelo resto do
+   sistema, e acrescenta uma checagem nova (por nome, sem saber quantidade real
+   em estoque). Nenhuma função abaixo grava, edita ou apaga dado nenhum.
+   ============================================================================ */
+
+/* nível (crítico/atenção/informativo) de cada tipo de conflito de analisar(),
+   usando o campo "confirmado" marcado na origem (não é leitura de palavra no texto) */
+function nivelTipoConflito(tipo, confirmado){
+  const SEMPRE_CRITICO = ['equipe-jailson-ocupada','sem-equipe-disponivel','veiculo-preso-outro-evento','motorista-junto-outro-evento','equipe-duplicada-confirmada','pessoa-duplicada-confirmada'];
+  const DEPENDE_CONFIRMACAO = ['frota-insuficiente-volume','sem-carreta-livre','sem-motorista-livre','veiculo-manutencao'];
+  const SEMPRE_ATENCAO = ['veiculo-acesso-local','peca-nao-cabe'];
+  if(SEMPRE_CRITICO.includes(tipo)) return 'critico';
+  if(DEPENDE_CONFIRMACAO.includes(tipo)) return confirmado ? 'informativo' : 'critico';
+  if(SEMPRE_ATENCAO.includes(tipo)) return 'atencao';
+  if(tipo === 'sem-peso-volume') return 'informativo';
+  return 'atencao';
+}
+const NOME_NIVEL = {critico:'🔴 Crítico', atencao:'🟡 Atenção', informativo:'⚪ Informativo'};
+const NOME_CATEGORIA = {equipes:'Equipes', frota:'Frota', materiais:'Materiais', estruturas:'Estruturas', cronograma:'Cronograma', dados:'Dado incompleto', producao:'Produção'};
+
+/* mesma comparação de nome já usada em "Onde está a estrutura" (abrirBuscaEstr),
+   só que rodando para TODOS os pares de eventos em vez de uma busca digitada.
+   Nunca devolve CRÍTICO: não sabemos a quantidade real em estoque, só o nome. */
+function nomesDoEvento(ev){
+  const out = [];
+  (ev.estruturas||[]).forEach(n=>{ if(n && String(n).trim()) out.push({nome:n, tipo:'estrutura'}); });
+  (ev.itens||[]).forEach(i=>{ if(i && i.nome && +i.qtd) out.push({nome:i.nome, tipo:'material'}); });
+  return out;
+}
+let CONF_RECURSO = null;
+function conflitosRecursoNome(){
+  if(CONF_RECURSO) return CONF_RECURSO;
+  const ativos = eventos.filter(e=>e.esp!=='cancelado' && e.mont && (dia(fimDesm(e)) || dia(e.desm) || dia(e.mont)) >= somaDiaISO(HOJE,-7));
+  const out = [], vistos = new Set();
+  for(let i=0;i<ativos.length;i++) for(let j=i+1;j<ativos.length;j++){
+    const a = ativos[i], b = ativos[j];
+    const iniA = dia(a.mont), fimA = dia(fimDesm(a)) || dia(a.desm) || iniA;
+    const iniB = dia(b.mont), fimB = dia(fimDesm(b)) || dia(b.desm) || iniB;
+    if(fimA < iniB || fimB < iniA) continue;
+    const nomesA = nomesDoEvento(a), nomesB = nomesDoEvento(b);
+    nomesA.forEach(na=>{
+      const chave = semAcentoSimples(na.nome).trim(); if(!chave) return;
+      const bate = nomesB.find(nb=>semAcentoSimples(nb.nome).trim() === chave); if(!bate) return;
+      const k = [a.id,b.id].sort().join('|') + '|' + chave; if(vistos.has(k)) return; vistos.add(k);
+      out.push({ev:a, evOutro:b, recurso:na.nome,
+        categoria: na.tipo==='estrutura' ? 'estruturas' : 'materiais', tipo:'recurso-mesmo-nome', nivel:'atencao',
+        msg:'"'+na.nome+'" aparece nos dois eventos, em períodos que se cruzam: "'+a.nome+'" ('+fmtD(iniA).slice(0,5)+'–'+fmtD(fimA).slice(0,5)+') e "'+b.nome+'" ('+fmtD(iniB).slice(0,5)+'–'+fmtD(fimB).slice(0,5)+').',
+        dica:'Confira no estoque se a quantidade alcança os dois eventos — esta checagem compara só o nome, não sabe a quantidade real disponível.'});
+    });
+  }
+  return CONF_RECURSO = out;
+}
+
+/* veículo ou motorista CONFIRMADO (ev.veiculos/ev.escala) nos dois eventos, em período que se
+   cruza — achado ao montar esta tela: o motor atual (analisar()) só detecta o caso de
+   "fica no local" para caminhão/motorista; alocação direta duplicada (sem "fica no local")
+   ainda não tinha checagem própria. Mesmo padrão da checagem de materiais por nome acima:
+   leitura pura, nunca grava nada, nível sempre crítico (são dados já confirmados). */
+let CONF_FROTA_ID = null;
+function conflitosFrotaConfirmada(){
+  if(CONF_FROTA_ID) return CONF_FROTA_ID;
+  const ativos = eventos.filter(e=>e.esp!=='cancelado' && e.mont && (dia(fimDesm(e)) || dia(e.desm) || dia(e.mont)) >= somaDiaISO(HOJE,-7));
+  const out = [], vistos = new Set();
+  for(let i=0;i<ativos.length;i++) for(let j=i+1;j<ativos.length;j++){
+    const a = ativos[i], b = ativos[j];
+    const iniA = dia(a.mont), fimA = dia(fimDesm(a)) || dia(a.desm) || iniA;
+    const iniB = dia(b.mont), fimB = dia(fimDesm(b)) || dia(b.desm) || iniB;
+    if(fimA < iniB || fimB < iniA) continue;
+    const vA = [...(a.veiculos||[]), ...(a.veiculosD||[])], vB = [...(b.veiculos||[]), ...(b.veiculosD||[])];
+    vA.forEach(v=>{ if(!v || !vB.includes(v)) return; const k = [a.id,b.id].sort().join('|')+'|ve|'+v; if(vistos.has(k)) return; vistos.add(k);
+      const veic = veiculos.find(x=>x.id===v), rot = veic ? (veic.tipo+' '+veic.placa) : v;
+      out.push({ev:a, evOutro:b, recurso:rot, categoria:'frota', tipo:'veiculo-duplicado-confirmado', nivel:'critico',
+        msg:'O veículo ' + rot + ' está confirmado nos dois eventos "' + a.nome + '" e "' + b.nome + '", em períodos que se cruzam.',
+        dica:'Troque o veículo de um dos dois eventos.'}); });
+    const mA = [...(a.escala||[]), ...(a.escalaD||[])].map(x=>x.motorista).filter(Boolean);
+    const mB = [...(b.escala||[]), ...(b.escalaD||[])].map(x=>x.motorista).filter(Boolean);
+    mA.forEach(m=>{ if(!mB.includes(m)) return; const k = [a.id,b.id].sort().join('|')+'|mo|'+m; if(vistos.has(k)) return; vistos.add(k);
+      out.push({ev:a, evOutro:b, recurso:m, categoria:'frota', tipo:'motorista-duplicado-confirmado', nivel:'critico',
+        msg:'O motorista ' + m + ' está escalado nos dois eventos "' + a.nome + '" e "' + b.nome + '", em períodos que se cruzam.',
+        dica:'Troque o motorista de um dos dois eventos.'}); });
+  }
+  return CONF_FROTA_ID = out;
+}
+
+/* junta tudo num único formato de ocorrência, para a tela */
+function listaConflitosGerenciais(){
+  replanejar();
+  const out = [];
+  const ativos = eventos.filter(e=>e.esp!=='cancelado' && e.esp!=='finalizado' && (dia(e.mont)||'9999') >= somaDiaISO(HOJE,-7));
+  ativos.forEach(ev=>{
+    (plano(ev).conflitos||[]).forEach(c=>{
+      if(!c.categoria) return;  /* conflito antigo sem marcação (datasRuins) já aparece na seção "dados" abaixo */
+      out.push({ev, evOutro: c.ev ? eventos.find(e=>e.id===c.ev) : null, recurso:'', categoria:c.categoria, tipo:c.tipo,
+        nivel: nivelTipoConflito(c.tipo, c.confirmado), msg:c.msg, dica:c.dica||''});
+    });
+  });
+  conflitosPessoas().forEach(c=>{
+    const confirmado = !!c.ev.equipe;
+    const base = /SERVIÇO NA BASE/.test(c.motivo);
+    out.push({ev:c.ev, evOutro:null, recurso:c.nome, categoria: c.motorista ? 'frota' : 'equipes',
+      tipo: base ? (c.motorista ? 'motorista-servico-base' : 'pessoa-servico-base') : 'pessoa-folga-escala',
+      nivel: base ? 'atencao' : (confirmado ? 'critico' : 'atencao'),
+      msg: c.nome + ' está escalado(a) no evento "' + c.ev.nome + '" em ' + fmtD(c.dia).slice(0,5) + ', mas consta ' + c.motivo + '.',
+      dica:'Confira a escala — ' + (base ? 'remanejamento interno' : 'origem externa à Central') + '.'});
+  });
+  ativos.forEach(ev=>{
+    emendasDe(ev).forEach(em=>{
+      out.push({ev, evOutro:em.outro, recurso:em.eq, categoria:'cronograma', tipo:'emenda-sem-folga', nivel:'atencao',
+        msg:'Equipe ' + em.eq + ' emenda do evento "' + ev.nome + '" direto para "' + em.outro.nome + '" em ' + fmtD(em.dia2).slice(0,5) + (em.km ? ' (≈' + em.km + ' km)' : '') + ', sem dia de folga entre eles.',
+        dica:'Avalie abrir um dia de folga entre as duas operações.'});
+    });
+  });
+  seguidos().forEach(s=>{
+    if(!s.passou) return;
+    (s.evs||[]).forEach(id=>{ const ev = eventos.find(e=>e.id===id); if(!ev) return;
+      out.push({ev, evOutro:null, recurso:s.nome, categoria:'cronograma', tipo:'dias-seguidos-excedido', nivel:'atencao',
+        msg: s.nome + ' chega a ' + s.n + ' dias seguidos de trabalho, incluindo o evento "' + ev.nome + '".', dica:'Programar folga.'});
+    });
+  });
+  ativos.forEach(ev=>{
+    const st = secoesStatusCalc(ev);
+    if(st.datas && st.datas.cor !== 'verde') out.push({ev, evOutro:null, recurso:'', categoria:'dados', tipo:'data-incompleta',
+      nivel: st.datas.cor==='verm' ? 'critico' : 'atencao', msg: st.datas.txt, dica:'Corrija as datas na ficha do evento.'});
+    if(st.nf && st.nf.cor !== 'verde') out.push({ev, evOutro:null, recurso:'', categoria:'producao', tipo:'nota-fiscal-prazo',
+      nivel: st.nf.cor==='verm' ? 'critico' : 'atencao', msg: st.nf.txt, dica:'Emitir a nota fiscal.'});
+  });
+  try{
+    ativos.forEach(ev=>{
+      (alertasClima(ev)||[]).filter(a=>a.nivel>=2).forEach(a=>{
+        out.push({ev, evOutro:null, recurso:'', categoria:'cronograma', tipo:'clima', nivel:'atencao',
+          msg:'Previsão em ' + fmtD(a.d).slice(0,5) + ': ' + String(a.txt||'').replace(/<[^>]+>/g,''), dica:'Acompanhar a previsão mais perto da data.'});
+      });
+    });
+  }catch(e){}
+  conflitosRecursoNome().forEach(c=>out.push(c));
+  conflitosFrotaConfirmada().forEach(c=>out.push(c));
+  /* motoristas envolvidos nos eventos ativos: aviso fixo, uma vez por motorista, nunca inventa dado */
+  { const motsVistos = new Set();
+    ativos.forEach(ev=>{ escalaDo(ev,'mont').concat(ev.desm?escalaDo(ev,'desm'):[]).forEach(x=>{
+      if(!x.motorista || motsVistos.has(x.motorista)) return; motsVistos.add(x.motorista);
+      out.push({ev, evOutro:null, recurso:x.motorista, categoria:'frota', tipo:'motorista-disponibilidade-nao-verificada', nivel:'informativo',
+        msg:'Disponibilidade formal (folga/férias/5x2) de ' + x.motorista + ' não verificada — esse dado vive na Escala de Motoristas, não lida nesta versão.', dica:''});
+    }); });
+  }
+  return out;
+}
+
+function renderConflitos(){
+  const box = document.getElementById('cf-lista'), cards = document.getElementById('cf-cards');
+  if(!box || !cards) return;
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const ini = (document.getElementById('cf-ini')||{}).value || '';
+  const fim = (document.getElementById('cf-fim')||{}).value || '';
+  const q = semAcentoSimples((document.getElementById('cf-q')||{}).value || '').trim();
+  const catF = (document.getElementById('cf-categoria')||{}).value || '';
+  const nivF = (document.getElementById('cf-nivel')||{}).value || '';
+  let L = listaConflitosGerenciais();
+  const totalEventos = new Set(L.map(c=>c.ev.id)).size;
+  if(ini) L = L.filter(c=>(dia(fimDesm(c.ev))||dia(c.ev.desm)||dia(c.ev.mont)) >= ini);
+  if(fim) L = L.filter(c=>dia(c.ev.mont) <= fim);
+  if(catF) L = L.filter(c=>c.categoria===catF);
+  if(nivF) L = L.filter(c=>c.nivel===nivF);
+  if(q) L = L.filter(c=>semAcentoSimples(c.ev.nome+' '+(c.recurso||'')+' '+(c.msg||'')).includes(q));
+  const nCrit = L.filter(c=>c.nivel==='critico').length, nAten = L.filter(c=>c.nivel==='atencao').length, nInfo = L.filter(c=>c.nivel==='informativo').length;
+  const evsComConflito = new Set(L.filter(c=>c.nivel!=='informativo').map(c=>c.ev.id)).size;
+  const card = (rot, val, cor) => '<div style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:10px 14px'+(cor?';border-left:4px solid '+cor:'')+'"><div style="font-size:10.5px;letter-spacing:.5px;color:var(--muted);font-weight:700;text-transform:uppercase">'+rot+'</div><div style="font-size:20px;font-weight:800;margin-top:2px">'+val+'</div></div>';
+  cards.innerHTML = card('Eventos analisados', totalEventos) + card('🔴 Críticos', nCrit, '#b0483c') + card('🟡 Atenção', nAten, '#a86412') + card('⚪ Informativos', nInfo, '#8a93a6') + card('Eventos com ocorrência', evsComConflito);
+  if(!L.length){ box.innerHTML = '<div class="panel empty"><b>Nada encontrado</b>Nenhuma ocorrência com esses filtros.</div>'; return; }
+  L.sort((a,b)=>({critico:0,atencao:1,informativo:2}[a.nivel]-{critico:0,atencao:1,informativo:2}[b.nivel]) || (dia(a.ev.mont)||'').localeCompare(dia(b.ev.mont)||''));
+  const COR = {critico:'#b0483c', atencao:'#a86412', informativo:'#8a93a6'};
+  box.innerHTML = L.map(c=>'<div class="row" style="align-items:flex-start;gap:10px;border-left:4px solid '+COR[c.nivel]+';cursor:pointer" onclick="verEvento(\''+c.ev.id+'\')">'+
+    '<span style="min-width:150px"><b>'+esc(c.ev.nome)+'</b><br><small style="color:var(--muted)">'+(c.ev.mont?fmtD(c.ev.mont).slice(0,5):'—')+' · '+NOME_CATEGORIA[c.categoria]+'</small></span>'+
+    '<span style="flex:1;min-width:0">'+esc(c.msg)+(c.dica?'<br><small style="color:var(--muted)">💡 '+esc(c.dica)+'</small>':'')+'</span>'+
+    '<span class="tag" style="white-space:nowrap">'+NOME_NIVEL[c.nivel]+'</span></div>').join('');
+}
+
+/* ================= ETAPA 4: DASHBOARD GERENCIAL (somente leitura) =================
+   Nenhuma função existente foi alterada. Tudo aqui é leitura e agregação do que
+   replanejar()/analisar()/secoesStatusCalc()/listaConflitosGerenciais() já calculam. */
+
+function eventosAtivosPeriodo(ini, fim){
+  return eventos.filter(ev=>{
+    if(ev.esp==='cancelado' || !ev.mont) return false;
+    const d1 = dia(ev.mont), d2 = dia(fimDesm(ev)) || d1;
+    return d2 >= ini && d1 <= fim;
+  });
+}
+
+/* ocupação de frota: replica os mesmos intervalos de dias que replanejar() usa
+   para reservar('ve', ...), sem tocar em replanejar nem em reservar */
+function ocupacaoFrota(ini, fim){
+  const diasPeriodo = diasEntre(ini, fim);
+  const total = diasPeriodo.length || 1;
+  const ocup = {}; veiculos.forEach(v=>ocup[v.id] = new Set());
+  const marcar = (vid, dias) => { const s = ocup[vid]; if(!s) return; (dias||[]).forEach(d=>{ if(d>=ini && d<=fim) s.add(d); }); };
+  eventos.forEach(ev=>{
+    if(ev.esp==='cancelado' || !ev.mont) return;
+    if(temFrotaDesm(ev)){
+      const dM = diasEntre(ev.mont, fimMont(ev)), dD = diasEntre(ev.desm, fimDesm(ev));
+      (ev.veiculos||[]).forEach(v=>marcar(v, dM.concat(extraFica(ev, v))));
+      (ev.veiculosD||[]).forEach(v=>marcar(v, dD.concat(extraFicaD(ev, v))));
+    } else {
+      const dV = diasVeiculo(ev);
+      (ev.veiculos||[]).forEach(v=>marcar(v, dV.concat(extraFica(ev, v))));
+    }
+  });
+  return veiculos.map(v=>{
+    const n = ocup[v.id].size;
+    return {id:v.id, placa:v.placa, tipo:v.tipo, diasOcupado:n, diasTotal:total, pct: Math.round(n/total*100)};
+  }).sort((a,b)=>b.pct-a.pct);
+}
+
+/* cumprimento da programação: % de eventos sem pendência (vermelha/amarela) nas
+   seções-chave já calculadas por secoesStatusCalc() — mede programação fechada,
+   não execução física no campo */
+function cumprimentoProgramacao(ini, fim){
+  const SECOES_CHAVE = ['datas','equipes','caminhoes','checklist','producao'];
+  const evs = eventosAtivosPeriodo(ini, fim).filter(ev=>ev.esp!=='terceirizado');
+  let semPendencia = 0, comAtencao = 0, comTrava = 0;
+  evs.forEach(ev=>{
+    const st = secoesStatusCalc(ev);
+    const cores = SECOES_CHAVE.map(k=>st[k] && st[k].cor);
+    if(cores.includes('verm')) comTrava++;
+    else if(cores.includes('amar')) comAtencao++;
+    else semPendencia++;
+  });
+  const total = evs.length;
+  return {total, semPendencia, comAtencao, comTrava, pct: total ? Math.round(semPendencia/total*100) : null};
+}
+
+/* lead time: só a parte "antecedência de planejamento" (criação do evento → montagem),
+   lida do histórico que registrarHistorico() já grava ("Evento criado") — não é o
+   lead time completo da cadeia (compra/produção/resposta do cliente ficam de fora) */
+function dataCriacaoEvento(ev){
+  if(!ev.hist || !ev.hist.length) return null;
+  const primeiro = ev.hist[ev.hist.length - 1];
+  if(primeiro && Array.isArray(primeiro.o) && primeiro.o.includes('Evento criado')) return dia(primeiro.q);
+  return null;
+}
+function leadTimeMedio(ini, fim){
+  const evs = eventos.filter(ev=>ev.esp!=='cancelado' && ev.mont && dia(ev.mont)>=ini && dia(ev.mont)<=fim);
+  const valores = [];
+  evs.forEach(ev=>{ const c = dataCriacaoEvento(ev); if(c){ const d = difDias(c, dia(ev.mont)); if(d>=0) valores.push(d); } });
+  if(!valores.length) return {n:0, deTotal:evs.length, mediaDias:null};
+  const media = valores.reduce((a,b)=>a+b,0) / valores.length;
+  return {n:valores.length, deTotal:evs.length, mediaDias: Math.round(media*10)/10};
+}
+
+/* custo parcial por evento: só frete + compras/locações (mesma fonte de dadosTerc) —
+   não inclui mão de obra própria, combustível/manutenção de frota própria nem
+   material (dados que não existem nesta Central) */
+function custoParcialEventos(ini, fim){
+  const evs = eventosAtivosPeriodo(ini, fim);
+  const linhas = evs.map(ev=>{
+    const fretes = (ev.fretes||[]).reduce((t,f)=>t+(+f.val||0), 0);
+    const compras = (ev.compras||[]).reduce((t,c)=>t+(+c.val||0), 0);
+    return {ev, fretes, compras, total: fretes + compras};
+  }).filter(l=>l.total > 0).sort((a,b)=>b.total-a.total);
+  return {linhas, totalGeral: linhas.reduce((t,l)=>t+l.total, 0)};
+}
+
+function dadosDashboardGerencial(ini, fim){
+  const ativos = eventosAtivosPeriodo(ini, fim);
+  const programados = eventos.filter(ev=>ev.esp!=='cancelado' && ev.esp!=='finalizado' && ev.mont && dia(ev.mont)>=ini && dia(ev.mont)<=fim).length;
+  const concluidos = eventos.filter(ev=>ev.esp==='finalizado' && ev.mont && dia(ev.mont)>=ini && dia(ev.mont)<=fim).length;
+  const andamento = ativos.filter(ev=>{
+    if(ev.esp==='finalizado') return false;
+    const d1 = dia(ev.mont), d2 = dia(fimDesm(ev)) || d1;
+    return d1 <= HOJE && d2 >= HOJE;
+  }).length;
+  const risco = eventosEmRisco(false).filter(ev=>dia(ev.mont)>=ini && dia(ev.mont)<=fim).length;
+  let conflitosCriticos = 0, conflitosAtencao = 0;
+  try{ listaConflitosGerenciais().forEach(o=>{ if(dia(o.ev.mont) < ini || dia(o.ev.mont) > fim) return; if(o.nivel==='critico') conflitosCriticos++; else if(o.nivel==='atencao') conflitosAtencao++; }); }catch(e){}
+  const equipesAlocadas = new Set(); ativos.forEach(ev=>{ const eq = ev.equipe || plano(ev).equipe; if(eq && eq!==EQUIPE_TERC) equipesAlocadas.add(eq); });
+  const veiculosProgramados = new Set(); ativos.forEach(ev=>(frotaDo(ev)||[]).forEach(v=>veiculosProgramados.add(v)));
+  let pendencias = 0; ativos.forEach(ev=>{ if(ev.esp==='terceirizado') return; const st = secoesStatusCalc(ev); Object.values(st).forEach(s=>{ if(s.cor!=='verde') pendencias++; }); });
+  return {programados, concluidos, andamento, risco, conflitosCriticos, conflitosAtencao, equipesAlocadas: equipesAlocadas.size, veiculosProgramados: veiculosProgramados.size, pendencias};
+}
+
+function periodoDashboard(){
+  const preset = (document.getElementById('db-preset')||{}).value || 'semana';
+  if(preset==='custom'){
+    const ini = (document.getElementById('db-ini')||{}).value, fim = (document.getElementById('db-fim')||{}).value;
+    return {ini: ini || HOJE, fim: fim || somaDiaISO(HOJE, 7)};
+  }
+  if(preset==='hoje') return {ini:HOJE, fim:HOJE};
+  if(preset==='mes') return {ini:HOJE.slice(0,8)+'01', fim:somaDiaISO(HOJE, 30)};
+  return {ini:HOJE, fim:somaDiaISO(HOJE, 7)}; /* semana (padrão) */
+}
+
+function renderDashboardGerencial(){
+  const box = document.getElementById('v-dashboard'); if(!box) return;
+  const custom = document.getElementById('db-custom');
+  const preset = (document.getElementById('db-preset')||{}).value || 'semana';
+  if(custom) custom.style.display = preset==='custom' ? 'flex' : 'none';
+  const {ini, fim} = periodoDashboard();
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const d = dadosDashboardGerencial(ini, fim);
+  const cardsBox = document.getElementById('db-cards'); if(!cardsBox) return;
+  const card = (rot, val, cor) => '<div style="flex:1;min-width:150px;border:1px solid var(--line);border-radius:10px;padding:10px 14px'+(cor?';border-left:4px solid '+cor:'')+'"><div style="font-size:10.5px;letter-spacing:.5px;color:var(--muted);font-weight:700;text-transform:uppercase">'+rot+'</div><div style="font-size:20px;font-weight:800;margin-top:2px">'+val+'</div></div>';
+  cardsBox.innerHTML =
+    card('Eventos programados', d.programados) +
+    card('Eventos concluídos', d.concluidos) +
+    card('Eventos em andamento', d.andamento) +
+    card('Eventos em risco', d.risco, d.risco ? '#b0483c' : null) +
+    card('Conflitos críticos', d.conflitosCriticos, d.conflitosCriticos ? '#b0483c' : null) +
+    card('Conflitos de atenção', d.conflitosAtencao, d.conflitosAtencao ? '#a86412' : null) +
+    card('Equipes alocadas', d.equipesAlocadas) +
+    card('Veículos programados', d.veiculosProgramados) +
+    card('Pendências operacionais', d.pendencias, d.pendencias ? '#a86412' : null);
+
+  /* indicadores disponíveis */
+  const oc = ocupacaoFrota(ini, fim);
+  const ocBox = document.getElementById('db-ocupacao');
+  if(ocBox) ocBox.innerHTML = oc.map(v=>'<div class="row" style="gap:10px"><span style="min-width:150px"><b>'+esc(v.tipo)+' '+esc(v.placa)+'</b></span><span style="flex:1;background:#eef1f6;border-radius:6px;overflow:hidden;height:16px"><span style="display:block;height:100%;width:'+v.pct+'%;background:'+(v.pct>=70?'#0f8a4d':v.pct>=30?'#a86412':'#b0483c')+'"></span></span><span style="min-width:90px;text-align:right">'+v.pct+'% ('+v.diasOcupado+'/'+v.diasTotal+' dias)</span></div>').join('');
+
+  const cp = cumprimentoProgramacao(ini, fim);
+  const cpBox = document.getElementById('db-cumprimento');
+  if(cpBox) cpBox.innerHTML = !cp.total ? '<i style="color:var(--muted)">Nenhum evento ativo no período.</i>' :
+    '<div style="font-size:26px;font-weight:800;color:'+(cp.pct>=70?'#0f8a4d':cp.pct>=40?'#a86412':'#b0483c')+'">'+cp.pct+'%</div>'+
+    '<div style="color:var(--muted);font-size:12.5px">'+cp.semPendencia+' de '+cp.total+' evento(s) sem pendência em datas/equipes/caminhões/checklist/produção · '+cp.comAtencao+' com atenção · '+cp.comTrava+' travado(s)</div>';
+
+  const lt = leadTimeMedio(ini, fim);
+  const ltBox = document.getElementById('db-leadtime');
+  if(ltBox) ltBox.innerHTML = lt.mediaDias==null ? '<i style="color:var(--muted)">Sem dado de criação suficiente nesse período.</i>' :
+    '<div style="font-size:26px;font-weight:800">'+lt.mediaDias+' dias</div>'+
+    '<div style="color:var(--muted);font-size:12.5px">média de antecedência entre a criação e a montagem, em '+lt.n+' de '+lt.deTotal+' evento(s) (os demais não têm a data de criação no histórico)</div>';
+
+  const cu = custoParcialEventos(ini, fim);
+  const cuBox = document.getElementById('db-custo');
+  if(cuBox) cuBox.innerHTML = !cu.linhas.length ? '<i style="color:var(--muted)">Nenhum frete ou compra/locação com valor lançado no período.</i>' :
+    '<div style="font-size:20px;font-weight:800">R$ '+num(cu.totalGeral)+'</div>'+
+    '<div style="color:var(--muted);font-size:12px;margin-bottom:6px">soma de frete + compras/locações — não inclui mão de obra própria, combustível/manutenção de frota própria nem material</div>'+
+    cu.linhas.slice(0,8).map(l=>'<div class="row" style="gap:8px"><span style="flex:1;min-width:0;cursor:pointer" onclick="verEvento(\''+l.ev.id+'\')">'+esc(l.ev.nome)+'</span><span><b>R$ '+num(l.total)+'</b></span></div>').join('');
+}
+
+function exportarDashboardExcel(){
+  const {ini, fim} = periodoDashboard();
+  const d = dadosDashboardGerencial(ini, fim);
+  const oc = ocupacaoFrota(ini, fim), cp = cumprimentoProgramacao(ini, fim), lt = leadTimeMedio(ini, fim), cu = custoParcialEventos(ini, fim);
+  const wb = XLSX.utils.book_new();
+  const resumo = [
+    ['Dashboard Gerencial — Central Plenart', 'Período: ' + fmtD(ini).slice(0,5) + ' a ' + fmtD(fim).slice(0,5)],
+    [],
+    ['Eventos programados', d.programados], ['Eventos concluídos', d.concluidos], ['Eventos em andamento', d.andamento],
+    ['Eventos em risco', d.risco], ['Conflitos críticos', d.conflitosCriticos], ['Conflitos de atenção', d.conflitosAtencao],
+    ['Equipes alocadas', d.equipesAlocadas], ['Veículos programados', d.veiculosProgramados], ['Pendências operacionais', d.pendencias],
+    [],
+    ['Cumprimento da programação (%)', cp.pct], ['Lead time médio (dias)', lt.mediaDias],
+    ['Custo parcial total (frete+compras)', cu.totalGeral],
+    [], ['Indicadores não disponíveis nesta Central (dependem de outro sistema)'],
+    ['OTIF'], ['Produtividade operacional'], ['Avarias e perdas'], ['Devoluções'], ['Acuracidade de estoque']
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumo), 'Resumo');
+  const ocAba = [['Veículo','Tipo','Dias ocupados','Dias no período','Ocupação %'], ...oc.map(v=>[v.placa, v.tipo, v.diasOcupado, v.diasTotal, v.pct])];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ocAba), 'Ocupação de frota');
+  const cuAba = [['Evento','Frete','Compras/Locações','Total'], ...cu.linhas.map(l=>[l.ev.nome, l.fretes, l.compras, l.total])];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cuAba), 'Custo parcial por evento');
+  XLSX.writeFile(wb, 'dashboard-gerencial-' + ini + '-a-' + fim + '.xlsx');
+}
+
+function imprimirDashboard(){
+  const {ini, fim} = periodoDashboard();
+  const box = document.getElementById('v-dashboard'); if(!box) return;
+  const w = window.open('', '_blank'); if(!w) return toast('O navegador bloqueou a janela de impressão.');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Dashboard Gerencial</title><style>body{font-family:Poppins,Arial,sans-serif;color:#16234b;margin:28px}h1{font-size:20px;margin:0 0 4px;color:#1c4fa0}.row{display:flex;padding:4px 0}</style></head><body>'+
+    (CONFIG.logo?'<img src="'+CONFIG.logo+'" style="max-height:52px;float:right">':'')+
+    '<h1>DASHBOARD GERENCIAL — ' + fmtD(ini).slice(0,5) + ' a ' + fmtD(fim).slice(0,5) + '</h1><div style="height:3px;background:#f0851e;width:90px;margin:6px 0 18px"></div>'+
+    box.innerHTML +
+    '<'+'script>setTimeout(()=>print(),400)<\/script></body></html>');
+  w.document.close();
+}
+
+/* ================= ETAPA 5: CONTROLE OPERACIONAL DE MATERIAIS (administrativo) =================
+   Registro administrativo da Central de Planejamento — não substitui a conferência
+   oficial da Central de Conferência (separação/carregamento/retorno físico, com
+   foto e aprovação do coordenador, continuam só lá). Aqui é um controle manual e
+   resumido, item a item, pendurado no mesmo ev.itens que já existe — nenhum campo
+   existente (nome/qtd/peso/vol/un/presumido/terc/pendente) foi alterado, só
+   acrescentado. Nenhuma tabela nova no Supabase: tudo dentro do mesmo plan_eventos. */
+
+function respConfOptions(atual){
+  const nomes = [...new Set((CONFIG.patioPessoal||[]).map(p=>p.nome))].sort();
+  return '<option value="">—</option>' + nomes.map(n=>'<option '+(n===atual?'selected':'')+'>'+n+'</option>').join('');
+}
+
+/* compara previsto × separado × carregado × devolvido+avaria e devolve uma descrição
+   objetiva da divergência, ou null se bate certinho (ou se nada foi lançado ainda) */
+function divergenciaItem(i){
+  const tudoVazio = i.separado==null && i.carregado==null && i.devolvido==null;
+  if(tudoVazio) return null;
+  const msgs = [];
+  if(i.separado!=null && +i.separado !== +i.qtd) msgs.push('separado ('+num(i.separado)+') ≠ previsto ('+num(i.qtd)+')');
+  if(i.carregado!=null && i.separado!=null && +i.carregado !== +i.separado) msgs.push('carregado ('+num(i.carregado)+') ≠ separado ('+num(i.separado)+')');
+  if(i.devolvido!=null && i.carregado!=null){
+    const esperado = +i.carregado - (+i.avaria||0);
+    if(Math.abs(esperado - (+i.devolvido)) > 0.001) msgs.push('devolvido ('+num(i.devolvido)+') não bate com carregado menos avaria ('+num(esperado)+')');
+  }
+  return msgs.length ? msgs.join('; ') : null;
+}
+function statusItem(i){
+  if(+i.avaria > 0) return 'avariado';
+  const div = divergenciaItem(i);
+  if(div) return 'divergente';
+  if(i.separado==null && i.carregado==null && i.devolvido==null) return 'pendente';
+  if(i.devolvido!=null || (i.carregado!=null && i.carregado>0 && i.devolvido==null && !i.terc)) return i.devolvido!=null ? 'ok' : 'em-aberto';
+  return 'em-aberto';
+}
+const STATUS_ITEM_LABEL = {pendente:'Pendente', 'em-aberto':'Em aberto', divergente:'Divergência', avariado:'Avaria', ok:'Fechado'};
+const STATUS_ITEM_COR = {pendente:'#8a93a6', 'em-aberto':'#1c4fa0', divergente:'#a86412', avariado:'#b0483c', ok:'#0f8a4d'};
+
+/* lista, entre os eventos ativos do período, todo item que não está "fechado" —
+   para a visão cruzada de pendências (sem precisar abrir evento por evento) */
+function listaControleMateriais(ini, fim){
+  const out = [];
+  eventosAtivosPeriodo(ini, fim).forEach(ev=>{
+    (ev.itens||[]).forEach((i, ix)=>{
+      const st = statusItem(i);
+      if(st==='ok') return; /* fechado não entra na lista de pendências */
+      out.push({ev, ix, item:i, status:st, divergencia:divergenciaItem(i)});
+    });
+  });
+  const ordemSt = {avariado:0, divergente:1, pendente:2, 'em-aberto':3};
+  return out.sort((a,b)=>(ordemSt[a.status]-ordemSt[b.status]) || (dia(a.ev.mont)||'').localeCompare(dia(b.ev.mont)||''));
+}
+
+function renderControleMateriais(){
+  const box = document.getElementById('v-controlemat'); if(!box) return;
+  const ini = (document.getElementById('cm-ini')||{}).value || HOJE;
+  const fim = (document.getElementById('cm-fim')||{}).value || somaDiaISO(HOJE, 30);
+  const q = semAcentoSimples((document.getElementById('cm-q')||{}).value || '');
+  const fStatus = (document.getElementById('cm-status')||{}).value || '';
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  let L = listaControleMateriais(ini, fim);
+  if(fStatus) L = L.filter(o=>o.status===fStatus);
+  if(q) L = L.filter(o=>semAcentoSimples(o.ev.nome+' '+o.item.nome).includes(q));
+  const cards = document.getElementById('cm-cards');
+  if(cards){
+    const n = s => listaControleMateriais(ini, fim).filter(o=>o.status===s).length;
+    const card = (rot, val, cor) => '<div style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:10px 14px'+(cor?';border-left:4px solid '+cor:'')+'"><div style="font-size:10.5px;letter-spacing:.5px;color:var(--muted);font-weight:700;text-transform:uppercase">'+rot+'</div><div style="font-size:20px;font-weight:800;margin-top:2px">'+val+'</div></div>';
+    cards.innerHTML = card('Avarias', n('avariado'), '#b0483c') + card('Divergências', n('divergente'), '#a86412') + card('Pendentes (nada lançado)', n('pendente')) + card('Em aberto (parcial)', n('em-aberto'), '#1c4fa0');
+  }
+  const lista = document.getElementById('cm-lista'); if(!lista) return;
+  if(!L.length){ lista.innerHTML = '<div class="panel empty"><b>Nada encontrado</b>Nenhum item pendente, divergente ou avariado com esses filtros.</div>'; return; }
+  lista.innerHTML = L.map(o=>'<div class="row" style="align-items:flex-start;gap:10px;border-left:4px solid '+STATUS_ITEM_COR[o.status]+';cursor:pointer" onclick="abrirConfMateriais(\''+o.ev.id+'\')">'+
+    '<span style="min-width:150px"><b>'+esc(o.ev.nome)+'</b><br><small style="color:var(--muted)">'+(o.ev.mont?fmtD(o.ev.mont).slice(0,5):'—')+'</small></span>'+
+    '<span style="flex:1;min-width:0"><b>'+esc(o.item.nome)+'</b> — previsto '+num(o.item.qtd)+' '+esc(o.item.un||'')+
+      (o.divergencia ? '<br><small style="color:#a86412">⚠️ '+esc(o.divergencia)+'</small>' : '')+
+      (o.item.avariaObs ? '<br><small style="color:#b0483c">💥 '+esc(o.item.avariaObs)+'</small>' : '')+'</span>'+
+    '<span class="tag" style="white-space:nowrap">'+STATUS_ITEM_LABEL[o.status]+'</span></div>').join('');
+}
+
+let CONFMAT_EV = null;
+function abrirConfMateriais(evId){
+  CONFMAT_EV = evId;
+  renderConfMateriaisModal();
+  document.getElementById('ov-confmat').classList.add('on');
+}
+function renderConfMateriaisModal(){
+  const ev = eventos.find(e=>e.id===CONFMAT_EV); if(!ev) return;
+  const box = document.getElementById('cm-modal-body'); if(!box) return;
+  const tit = document.getElementById('cm-modal-tit'); if(tit) tit.textContent = '📦 Conferência de materiais — ' + ev.nome;
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const its = ev.itens || [];
+  if(!its.length){ box.innerHTML = '<div class="alert amber">Este evento não tem material lançado no checklist.</div>'; return; }
+  const camp = (ix, campo, val, placeholder) => '<input type="number" step="any" value="'+(val==null?'':val)+'" placeholder="'+placeholder+'" style="width:78px;border:1px solid var(--line);border-radius:7px;padding:5px 7px;font:inherit" onchange="setConfItem(\''+ix+'\',\''+campo+'\',this.value)">';
+  box.innerHTML =
+    '<div class="alert amber" style="margin-bottom:12px;font-size:12.5px">ℹ️ Registro administrativo da Central de Planejamento — não substitui a conferência oficial da Central de Conferência (saída às cegas, carregamento por caminhão, triagem de avaria e retorno continuam por lá).</div>'+
+    '<div class="rolar"><table><thead><tr><th>Material</th><th>Previsto</th><th>Separado</th><th>Carregado</th><th>Devolvido</th><th>Avaria</th><th>Responsável</th><th>Situação</th></tr></thead><tbody>'+
+    its.map((i, ix)=>{
+      const st = statusItem(i), div = divergenciaItem(i);
+      return '<tr>'+
+        '<td>'+esc(i.nome)+(i.terc?' <span class="mtag" title="Terceirizado">🤝</span>':'')+'</td>'+
+        '<td style="text-align:right">'+num(i.qtd)+' '+esc(i.un||'')+'</td>'+
+        '<td>'+camp(ix,'separado',i.separado,'—')+'</td>'+
+        '<td>'+camp(ix,'carregado',i.carregado,'—')+'</td>'+
+        '<td>'+camp(ix,'devolvido',i.devolvido,'—')+'</td>'+
+        '<td>'+camp(ix,'avaria',i.avaria,'0')+
+          '<input placeholder="observação da avaria" value="'+esc(i.avariaObs||'')+'" style="width:130px;margin-left:4px;border:1px solid var(--line);border-radius:7px;padding:5px 7px;font:inherit;font-size:12px" onchange="setConfItem(\''+ix+'\',\'avariaObs\',this.value)"></td>'+
+        '<td><select style="border:1px solid var(--line);border-radius:7px;padding:5px 7px;font:inherit" onchange="setConfItem(\''+ix+'\',\'respConf\',this.value)">'+respConfOptions(i.respConf)+'</select></td>'+
+        '<td><span class="tag" style="white-space:nowrap;border-color:'+STATUS_ITEM_COR[st]+';color:'+STATUS_ITEM_COR[st]+'">'+STATUS_ITEM_LABEL[st]+'</span>'+(div?'<br><small style="color:#a86412">'+esc(div)+'</small>':'')+
+          ((i.histConf||[]).length ? '<br><small style="color:var(--muted);cursor:pointer" onclick="alert('+JSON.stringify((i.histConf||[]).slice(0,10).map(h=>(h.quem||'—')+' — '+fmtDH(h.q)+' — '+h.campo+': '+(h.de==null?'—':h.de)+' → '+h.para).join('\\n'))+')">🕑 histórico ('+(i.histConf.length)+')</small>' : '')+
+        '</td>'+
+      '</tr>';
+    }).join('')+
+    '</tbody></table></div>'+
+    '<div style="margin-top:12px;display:flex;gap:8px"><button class="mini" style="font-weight:600" onclick="imprimirFechamentoMateriais(\''+ev.id+'\')">🖨 Relatório de fechamento</button></div>';
+}
+function setConfItem(ixStr, campo, valor){
+  const ix = +ixStr;
+  const ev = eventos.find(e=>e.id===CONFMAT_EV); if(!ev || !ev.itens || !ev.itens[ix]) return;
+  const item = ev.itens[ix];
+  const de = item[campo];
+  const para = (campo==='avariaObs' || campo==='respConf') ? (valor || null) : (valor===''? null : +valor);
+  if(de === para) return;
+  item[campo] = para;
+  item.histConf = item.histConf || [];
+  item.histConf.unshift({q:new Date().toISOString(), quem:(typeof quemSou==='function' ? quemSou() : null), campo, de, para});
+  item.histConf = item.histConf.slice(0, 30);
+  salvar();
+  renderConfMateriaisModal();
+  try{ renderControleMateriais(); }catch(e){}
+}
+function imprimirFechamentoMateriais(evId){
+  const ev = eventos.find(e=>e.id===evId); if(!ev) return;
+  const its = ev.itens || [];
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const w = window.open('', '_blank'); if(!w) return toast('O navegador bloqueou a janela de impressão.');
+  const linhas = its.map(i=>{
+    const st = statusItem(i), div = divergenciaItem(i);
+    return '<tr><td>'+esc(i.nome)+'</td><td style="text-align:right">'+num(i.qtd)+'</td><td style="text-align:right">'+(i.separado==null?'—':num(i.separado))+'</td><td style="text-align:right">'+(i.carregado==null?'—':num(i.carregado))+'</td><td style="text-align:right">'+(i.devolvido==null?'—':num(i.devolvido))+'</td><td style="text-align:right">'+(i.avaria?num(i.avaria):'—')+'</td><td>'+esc(i.respConf||'—')+'</td><td>'+STATUS_ITEM_LABEL[st]+(div?' — '+esc(div):'')+'</td></tr>';
+  }).join('');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Fechamento de materiais — '+esc(ev.nome)+'</title><style>body{font-family:Poppins,Arial,sans-serif;color:#16234b;margin:28px}h1{font-size:18px;margin:0 0 4px;color:#1c4fa0}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ddd;padding:5px 7px}small{font-size:11px}</style></head><body>'+
+    (CONFIG.logo?'<img src="'+CONFIG.logo+'" style="max-height:52px;float:right">':'')+
+    '<h1>FECHAMENTO DE MATERIAIS (ADMINISTRATIVO) — '+esc(ev.nome)+'</h1>'+
+    '<div style="font-size:12px;color:#666;margin-bottom:10px">Registro administrativo da Central de Planejamento — não substitui a conferência oficial da Central de Conferência.</div>'+
+    '<table><thead><tr><th>Material</th><th>Previsto</th><th>Separado</th><th>Carregado</th><th>Devolvido</th><th>Avaria</th><th>Responsável</th><th>Situação</th></tr></thead><tbody>'+linhas+'</tbody></table>'+
+    '<'+'script>setTimeout(()=>print(),400)<\/script></body></html>');
+  w.document.close();
+}
+
 /* para onde a equipe e o caminhão vão depois da montagem deste evento */
 function proximoDe(ev){
   if(!ev.mont || ev.esp) return null;
@@ -18083,7 +18869,11 @@ function relatorioCal(){
   w.document.close();
 }
 
-const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['centralops','🧭 Central de Operações'],['operacoes','🔧 Operações'],['veiculos','🚚 Caminhões'],['eventos','👷 Equipe'],['integracoes','Integrações']];
+const VIEWS = [['quadro','Quadro'],['logistica','🚚 Painel Logística'],['centralops','🧭 Central de Operações'],['operacoes','🔧 Operações'],['veiculos','🚚 Caminhões'],['eventos','👷 Equipe'],['integracoes','Integrações'],['materiais','📦 Catálogo de materiais'],['conflitos','🧭 Gestão de Conflitos'],['dashboard','📊 Dashboard Gerencial'],['controlemat','📦 Controle de Materiais']];
+/* "materiais" (Catálogo de materiais) só foi registrado aqui nesta etapa, para o menu lateral
+   conseguir abrir a tela v-materiais que já existia no código mas não tinha acesso nenhum
+   (nem no sistema antigo). Nenhuma tabela, campo ou função de dado foi criada ou alterada —
+   só a navegação passou a reconhecer uma tela que já existia. */
 /* grupos de abas que viraram sub-abas (pedido do Sergio: menos cliques, abas juntas) */
 const GRUPOS = {
   operacoes: [['opmont','🔨 Montagem'],['opand','🎪 Andamento'],['opdesm','📤 Desmontagem']],
@@ -18197,6 +18987,9 @@ function irPara(v){
   if(real==='carga') renderCarga();
   if(real==='logistica') renderLogistica();
   if(real==='centralops') renderCentralOps();
+  if(real==='conflitos') renderConflitos();
+  if(real==='dashboard') renderDashboardGerencial();
+  if(real==='controlemat') renderControleMateriais();
 }
 function fechar(id){ document.getElementById(id).classList.remove('on'); }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && typeof fecharTV==='function') fecharTV(); if(e.key==='Escape'){ fechar('ov-ev'); fechar('ov-novo'); fechar('ov-lote'); fechar('ov-prodjc'); fechar('ov-hoje'); fechar('ov-rel'); fechar('ov-diarias'); fechar('ov-crono'); fechar('ov-amanha'); } });
@@ -20075,6 +20868,79 @@ async function salvar(){
   }
   renderTabs('quadro'); renderPeriodos(); renderQuadro(); renderCadastros();
   document.getElementById('cfg-km').value = CONFIG.kmAgregado;
+})();
+</script>
+<script id="pl-sidebar-js">
+/* ================================================================
+   CENTRAL PLENART 2.0 — Etapa 1: liga o menu lateral novo às MESMAS
+   funções de tela que já existiam (irPara e os "abrirXxx()").
+   Não cria, não apaga e não muda nenhuma função de dado.
+   ================================================================ */
+(function(){
+  'use strict';
+  try{
+    var elv = document.getElementById('versao-sidebar');
+    if(elv && typeof VERSAO !== 'undefined') elv.textContent = 'v. ' + VERSAO;
+  }catch(e){}
+
+  try{
+    if(localStorage.getItem('cpl:plMenu') === 'collapsed') document.body.classList.add('pl-collapsed');
+  }catch(e){}
+
+  window.plToggleCollapse = function(){
+    document.body.classList.toggle('pl-collapsed');
+    try{ localStorage.setItem('cpl:plMenu', document.body.classList.contains('pl-collapsed') ? 'collapsed' : 'aberto'); }catch(e){}
+  };
+  window.plToggleMobile = function(){ document.body.classList.add('pl-menu-open'); };
+  window.plFecharMobile = function(){ document.body.classList.remove('pl-menu-open'); };
+
+  function plMarcarBotao(v){
+    try{
+      var grupo = (typeof GRUPO_DE !== 'undefined' && GRUPO_DE[v]) ? GRUPO_DE[v] : v;
+      document.querySelectorAll('#pl-sidebar .pl-nav[data-pl-view]').forEach(function(b){
+        var alvo = b.getAttribute('data-pl-view');
+        b.classList.toggle('pl-on', alvo === v || alvo === grupo);
+      });
+    }catch(e){}
+  }
+
+  window.plGo = function(view, el){
+    if(typeof irPara === 'function') irPara(view);
+    plMarcarBotao(view);
+    document.body.classList.remove('pl-menu-open');
+  };
+
+  window.plAcao = function(nome){
+    try{
+      if(typeof window[nome] === 'function') window[nome]();
+      else console.warn('Central Plenart 2.0: ação do menu não encontrada:', nome);
+    }catch(e){ console.error('Central Plenart 2.0: erro ao executar "'+nome+'":', e); }
+    document.body.classList.remove('pl-menu-open');
+  };
+
+  window.plBuscaTopo = function(v){
+    plGo('quadro', null);
+    var g = document.getElementById('busca-global');
+    if(g){
+      g.value = v;
+      try{ g.dispatchEvent(new Event('input')); }catch(e){}
+      try{ bgBusca(v); }catch(e){}
+    }
+  };
+
+  /* se uma tela antiga chamar irPara diretamente (sem passar pelo menu novo),
+     o destaque do menu lateral continua correto */
+  if(typeof window.irPara === 'function'){
+    var plIrParaOriginal = window.irPara;
+    window.irPara = function(v){
+      plIrParaOriginal(v);
+      plMarcarBotao(v);
+    };
+  }
+
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') window.plFecharMobile(); });
+
+  try{ plMarcarBotao('quadro'); }catch(e){}
 })();
 </script>
 <div id="tv" ondblclick="fecharTV()">
