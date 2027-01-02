@@ -2442,7 +2442,7 @@ function corEquipe(nome){
 }
 /* versão do arquivo: aparece no topo da Central e da TV — serve para conferir se o
    aparelho já está com a última versão que você subiu */
-const VERSAO = '02/01 15:05 — 2.0 (Ferramentas avançadas: zerar caminhões por data)';
+const VERSAO = '02/01 16:00 — 2.0 (Produtor: cadastro sem nome não aparece mais como "undefined" no menu)';
 try{ if(typeof document !== 'undefined'){ const vt = document.getElementById('versao-topo'); if(vt) vt.textContent = 'v' + VERSAO; } }catch(e){}
 const EQUIPE_TERC = 'Equipe terceirizada';
 const EQUIPE_NENHUMA = 'Sem equipe';
@@ -3723,7 +3723,7 @@ function analisar(ev, ag){
 
   /* 2b — o produtor responsável, mesma lógica da equipe */
   if(produtores.length){
-    const nomes = produtores.map(p=>p.nome);
+    const nomes = produtores.map(p=>p.nome).filter(Boolean); /* cadastro sem nome (ainda sendo preenchido) não vira sugestão */
     const livres = nomes.filter(n => !ocupante(ag,'pr',n,dEq,ev.id));
     const carga = n => eventos.filter(e => (e.produtor||(PLANO[e.id]||{}).produtor) === n).length;
     if(livres.length){
@@ -7742,7 +7742,7 @@ function blocoEtapasFase(ev, fase){
         '<label style="font-size:12px;color:var(--muted)">🎬 produtor desta frente '+
           '<select style="'+inp+'" onchange="setEtapa(\''+ev.id+'\','+gi+',\'produtor\',this.value)">'+
             '<option value="">— o mesmo do evento —</option>'+
-            produtores.map(p2=>'<option value="'+esc(p2.nome)+'" '+(x.produtor===p2.nome?'selected':'')+'>'+esc(p2.nome)+'</option>').join('')+
+            produtores.filter(p2=>p2.nome).map(p2=>'<option value="'+esc(p2.nome)+'" '+(x.produtor===p2.nome?'selected':'')+'>'+esc(p2.nome)+'</option>').join('')+
           '</select></label>'+
         (x.equipe ? '<small style="color:#0f6b3c;font-weight:700">✓ '+esc(x.equipe)+(membrosDe(x.equipe).length ? ' +'+membrosDe(x.equipe).length : '')+' nesta frente</small>' : '')+
       '</div>'+
@@ -9951,7 +9951,10 @@ function statusVivo(ev, x, D, l){
     let atr = 0;
     try{
       let hs = null; try{ hs = horariosSaida(ev, x.fase || 'mont', D); }catch(e2){}
-      const saiDia = x.dia || (hs && hs.diaSaida) || D;
+      /* com horário MARCADO NA MÃO (x.hora) e sem dia próprio, o dia certo é o dia desta
+         viagem (D) — não o "diaSaida" que o sistema sugeriria sozinho (pode ser a véspera,
+         por causa da regra da ponte), senão o atraso conta a partir do dia errado */
+      const saiDia = x.dia || (x.hora ? D : (hs && hs.diaSaida)) || D;
       const sai = x.hora || (hs && hs.saida) || '';
       if(sai && saiDia <= HOJE){
         const d = (saiDia < HOJE ? 24*60 : 0) + new Date().getHours()*60 + new Date().getMinutes() - _minHM(sai);
@@ -10132,7 +10135,7 @@ function htmlViagensVivas(){
     return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)">'+
       '<span style="min-width:116px;font-size:20px;font-weight:800;color:var(--ink2)">🧑‍✈️ '+_lgEsc(z.x.motorista || 'sem motorista')+'</span>'+
       '<span style="flex:1;min-width:210px;font-size:12.5px"><a href="#" onclick="event.preventDefault();'+(z.pa ? 'abrirParadaAvulsa(null,null,\''+z.pa+'\')' : 'verEvento(\''+z.o.ev.id+'\')')+'" style="font-weight:700;color:'+(z.pa?'#5b3fa8':'var(--ink2)')+'">'+_lgEsc(z.o.ev.nome)+'</a>'+
-        '<small style="color:var(--muted);display:block">'+(z.pa ? '🧭 parada avulsa' : (fz==='desm'?'📤 desmontagem':'🔨 montagem'))+' '+quando+' · '+_lgEsc((z.x.v.tipo||'')+' '+(z.x.v.placa||''))+(hs?' · sai '+hs.saida:(z.pa && z.x.hora ? ' · às '+z.x.hora : ''))+'</small></span>'+
+        '<small style="color:var(--muted);display:block">'+(z.pa ? '🧭 parada avulsa' : (fz==='desm'?'📤 desmontagem':'🔨 montagem'))+' '+quando+' · '+_lgEsc((z.x.v.tipo||'')+' '+(z.x.v.placa||''))+((z.x.hSai || z.x.hora) ? ' · sai '+(z.x.hSai || z.x.hora)+' (marcado)' : (hs?' · sai '+hs.saida:(z.pa && z.x.hora ? ' · às '+z.x.hora : '')))+'</small></span>'+
       '<b style="font-size:12.5px;color:'+z.st.cor+';min-width:230px">'+z.st.txt+'</b>'+
       '<span style="display:flex;gap:6px">'+
         (function(){ const c = z.l && z.l.chk; if(!c) return '';
@@ -11881,7 +11884,7 @@ function cardEvento(ev, soSetorJC, papel){
         ? '<b style="color:var(--ink2)">'+(ev.produtor ? (ev.produtor===SEM_PRODUTOR ? 'Sem produtor' : '🎬 '+String(ev.produtor).replace(/</g,'&lt;')) : '🎬 A definir')+'</b>'
         : '<select class="prodsel'+(ev.produtor?'':' sug')+'" title="'+(ev.produtor?'Trocar produtor':'Sugestão da IA — escolha para confirmar')+'" onchange="setProdutor(\''+ev.id+'\',this.value)">'+
         (ev.produtor ? '' : '<option value="" selected>A definir'+(prodSug ? ' — IA sugere: '+prodSug : '')+'</option>')+
-        [...new Set([...produtores.map(p=>p.nome), ...(ev.produtor && ev.produtor!==SEM_PRODUTOR ? [ev.produtor] : [])])]
+        [...new Set([...produtores.map(p=>p.nome).filter(Boolean), ...(ev.produtor && ev.produtor!==SEM_PRODUTOR ? [ev.produtor] : [])])]
           .map(p=>'<option '+(p===ev.produtor?'selected':'')+'>'+p+'</option>').join('')+
         (ev.produtor ? '<option value="">↺ A definir (tirar a escolha)</option>' : '')+
         '<option '+(ev.produtor===SEM_PRODUTOR?'selected':'')+'>'+SEM_PRODUTOR+'</option>'+
@@ -12211,7 +12214,7 @@ function verEventoCompleto(id){
       '</div><div class="info">'+
       '<div><i>Produtor</i><select class="sel-fase" onchange="setProdutor(\''+ev.id+'\',this.value,true)">'+
         (ev.produtor ? '' : '<option value="" selected>A definir'+(a.produtor ? ' — IA sugere: '+a.produtor : '')+'</option>')+
-        [...new Set([...produtores.map(p=>p.nome), ...(ev.produtor && ev.produtor!==SEM_PRODUTOR ? [ev.produtor] : [])])]
+        [...new Set([...produtores.map(p=>p.nome).filter(Boolean), ...(ev.produtor && ev.produtor!==SEM_PRODUTOR ? [ev.produtor] : [])])]
           .map(p=>'<option '+(p===ev.produtor?'selected':'')+'>'+p+'</option>').join('')+
         (ev.produtor ? '<option value="">↺ A definir (tirar a escolha)</option>' : '')+
         '<option '+(ev.produtor===SEM_PRODUTOR?'selected':'')+'>'+SEM_PRODUTOR+'</option>'+
@@ -15649,7 +15652,7 @@ function abrirNovo(){
   document.getElementById('f-perm').value = 'nao';
   ['f-mont','f-montf','f-evt','f-evtf','f-desm','f-desmf'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('import-status').innerHTML='';
-  document.getElementById('f-produtor').innerHTML = '<option value="">Deixar a IA sugerir</option>' + produtores.map(p=>'<option>'+p.nome+'</option>').join('');
+  document.getElementById('f-produtor').innerHTML = '<option value="">Deixar a IA sugerir</option>' + produtores.filter(p=>p.nome).map(p=>'<option>'+p.nome+'</option>').join('');
   document.getElementById('f-mat').innerHTML = catalogo.map(c=>'<option>'+c.nome+'</option>').join('');
   renderItensNovos();
   document.getElementById('ov-novo').classList.add('on');
@@ -15798,7 +15801,7 @@ function extrairLocal(t){
   if(ct) d.respTel = ct[1].trim();
   const rn = t.match(/respons[áa]vel(?:\s+no\s+local)?\s*[:\-]\s*([^\n,;]{3,60})/i);
   if(rn && !/\d{4}/.test(rn[1])) d.respNome = rn[1].trim();
-  produtores.forEach(p=>{ if(new RegExp(p.nome,'i').test(t)) d.produtor = p.nome; });
+  produtores.forEach(p=>{ if(p.nome && new RegExp(p.nome,'i').test(t)) d.produtor = p.nome; });
   d.materiais = [];
   catalogo.forEach(c=>{
     const chave = c.nome.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s*');
@@ -16788,7 +16791,7 @@ function renderLote(){
           '<input type="checkbox" '+(e.marcado?'checked':'')+' onchange="lote['+i+'].marcado=this.checked;renderLote()">'+
           '<input class="lnome" value="'+String(e.nome||'').replace(/"/g,'&quot;')+'" placeholder="Nome do evento" onchange="lote['+i+'].nome=this.value;renderLote()">'+
           '<select style="'+campo+'" onchange="lote['+i+'].produtor=this.value">'+
-            produtores.map(p=>'<option '+(p.nome===e.produtor?'selected':'')+'>'+p.nome+'</option>').join('')+'</select>'+
+            produtores.filter(p=>p.nome).map(p=>'<option '+(p.nome===e.produtor?'selected':'')+'>'+p.nome+'</option>').join('')+'</select>'+
           '<select class="lfase" onchange="lote['+i+'].fase=this.value||null;renderLote()">'+
             '<option value="">sem fase</option>'+
             [...new Set([...FASES_PADRAO, ...(e.fase ? [e.fase] : [])])]
@@ -17136,7 +17139,7 @@ function renderEvPorEquipe(){
 function renderEvPorProdutor(){
   const box = document.getElementById('ev-por-produtor'); if(!box) return;
   const lista = evsDaquiPraFrente();
-  const nomes = produtores.map(p=>p.nome);
+  const nomes = produtores.map(p=>p.nome).filter(Boolean); /* cadastro sem nome (ainda sendo preenchido) não vira sugestão */
   const opcoes = (ev) => (ev.produtor ? '' : '<option value="" selected>A definir'+(plano(ev).produtor ? ' — IA sugere: '+_escH(plano(ev).produtor) : '')+'</option>') +
     nomes.map(n=>'<option value="'+_escH(n)+'" '+(n===ev.produtor?'selected':'')+'>'+_escH(n)+'</option>').join('') +
     '<option value="'+_escH(SEM_PRODUTOR)+'" '+(ev.produtor===SEM_PRODUTOR?'selected':'')+'>'+_escH(SEM_PRODUTOR)+'</option>'+
@@ -19047,7 +19050,7 @@ function bgBusca(q){
   const pess = [];
   try{ todosMontadores().forEach(m=>pess.push({nome:m.nome, pap: m.lider ? 'líder · equipe '+m.equipe : (m.equipe==='piloto' ? 'montador piloto' : 'montador · '+m.equipe)})); }catch(e){}
   motoristas.forEach(m=>{ if(!pess.some(p=>p.nome===m.nome)) pess.push({nome:m.nome, pap:'motorista'}); });
-  produtores.forEach(p=>{ if(!pess.some(z=>z.nome===p.nome)) pess.push({nome:p.nome, pap:'produtor'}); });
+  produtores.forEach(p=>{ if(p.nome && !pess.some(z=>z.nome===p.nome)) pess.push({nome:p.nome, pap:'produtor'}); });
   pess.filter(p=>bate(p.nome)).slice(0, 2).forEach(p=>{
     linhas.push('<div class="bg-tit">👤 '+_lgEsc(p.nome)+' <span style="font-weight:500">('+_lgEsc(p.pap)+')</span> — PRÓXIMOS EVENTOS</div>');
     const le = bgEventosDaPessoa(p.nome).slice(0, 4);
@@ -19132,6 +19135,18 @@ function toast(msg, rotulo, acao){
   clearTimeout(tid); tid = setTimeout(()=>{ t.classList.remove('on'); acaoToast = null; }, rotulo ? 8000 : 2600);
 }
 let filaSync = null;
+/* a gravação na nuvem é adiada 600ms (agrupa edições seguidas numa gravação só) — mas se a página
+   for atualizada/fechada ANTES desses 600ms passarem, o timer some sem nunca ter gravado, e a escolha
+   (ex: "A definir") é perdida, voltando ao que estava salvo antes. Por isso, assim que a aba fica
+   escondida (troca de aba, fecha, atualiza), dispara a gravação pendente na hora, sem esperar o resto do tempo. */
+function flushSyncPendente(){
+  if(filaSync){ clearTimeout(filaSync); filaSync = null; try{ nuvemGravar(); }catch(e){} }
+}
+if(typeof document !== 'undefined'){
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') flushSyncPendente(); });
+  window.addEventListener('pagehide', flushSyncPendente);
+  window.addEventListener('beforeunload', flushSyncPendente);
+}
 /* ================= CRONOGRAMA DE MONTAGEM =================
    Linha do tempo no timbrado: data em azul à esquerda, filete laranja,
    tópicos à direita, com os marcos de ENTREGA de cada estrutura. */
